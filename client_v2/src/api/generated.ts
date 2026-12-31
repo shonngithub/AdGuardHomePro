@@ -105,6 +105,39 @@ export const dnsConfig = async (dNSConfig?: DNSConfig, options?: RequestInit): P
     });
 };
 
+export const getDnsRoutingUrl = () => {
+    return `control/dns_routing`;
+};
+
+/**
+ * @summary Get DNS routing configuration
+ */
+export const dnsRouting = async (options?: RequestInit): Promise<Record<string, unknown>> => {
+    return customFetch<Record<string, unknown>>(getDnsRoutingUrl(), {
+        ...options,
+        method: 'GET',
+    });
+};
+
+export const getSetDnsRoutingUrl = () => {
+    return `control/dns_routing`;
+};
+
+/**
+ * @summary Validate and replace DNS routing configuration
+ */
+export const setDnsRouting = async (
+    config: Record<string, unknown>,
+    options?: RequestInit,
+): Promise<Record<string, unknown>> => {
+    return customFetch<Record<string, unknown>>(getSetDnsRoutingUrl(), {
+        ...options,
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...options?.headers },
+        body: JSON.stringify(config),
+    });
+};
+
 export const getSetProtectionUrl = () => {
     return `control/protection`;
 };

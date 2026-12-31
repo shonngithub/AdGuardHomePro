@@ -11,6 +11,7 @@ import { Upstream } from './Upstream';
 import { Access } from './Access';
 import { ServerConfig } from './ServerConfig';
 import { Cache } from './Cache';
+import { Routing } from './Routing';
 
 export const DnsSettings = () => {
     onMount(() => {
@@ -30,6 +31,7 @@ export const DnsSettings = () => {
                     fallback={<PageLoader />}
                 >
                     <Upstream />
+                    <Routing />
                     <ServerConfig />
                     <Cache />
                     <Access />

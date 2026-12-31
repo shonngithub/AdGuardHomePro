@@ -167,6 +167,9 @@ type Server struct {
 	routingMu sync.RWMutex
 	routing *routingRuntime
 
+	// routingBase is the current proxy configuration, protected by serverLock.
+	routingBase *proxy.Config
+
 	// internalProxy resolves internal requests from the application itself.  It
 	// isn't started and so no listen ports are required.
 	internalProxy *proxy.Proxy

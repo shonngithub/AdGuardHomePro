@@ -30,21 +30,43 @@ type routingRuntime struct {
 }
 
 func (s *Server) prepareRouting(ctx context.Context, base *proxy.Config) error {
-	c := s.conf.Routing
-	plan, err := dnsrouting.Compile(c)
+	rt, err := s.buildRouting(ctx, s.conf.Routing, base)
 	if err != nil {
 		return err
 	}
+
+	s.replaceRouting(ctx, rt)
+	s.routingBase = base
+
+	return nil
+}
+
+// replaceRouting waits for active queries before closing the previous groups.
+func (s *Server) replaceRouting(ctx context.Context, rt *routingRuntime) {
 	s.routingMu.Lock()
 	defer s.routingMu.Unlock()
+
 	if s.routing != nil {
 		s.routing.close(ctx, s.logger)
 	}
-	s.routing = nil
-	if plan == nil {
-		return nil
+	s.routing = rt
+}
+
+// buildRouting creates and validates a complete candidate without touching
+// active resolvers.  The caller must hold serverLock or be preparing the server.
+func (s *Server) buildRouting(
+	ctx context.Context,
+	c *dnsrouting.Config,
+	base *proxy.Config,
+) (rt *routingRuntime, err error) {
+	plan, err := dnsrouting.Compile(c)
+	if err != nil {
+		return nil, err
 	}
-	rt := &routingRuntime{
+	if plan == nil {
+		return nil, nil
+	}
+	rt = &routingRuntime{
 		plan: plan,
 		groups: make(map[string]*routingResolver),
 		protected: make(map[string]bool),
@@ -63,7 +85,7 @@ func (s *Server) prepareRouting(ctx context.Context, base *proxy.Config) error {
 	}
 	self, err := s.conf.ourAddrsSet(ctx, s.logger)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// Divide a single cache budget among groups rather than multiplying it.
 	size := base.CacheSizeBytes / datasize.ByteSize(len(c.Groups))
@@ -71,12 +93,11 @@ func (s *Server) prepareRouting(ctx context.Context, base *proxy.Config) error {
 		res, e := s.newRoutingResolver(group, base, size, self)
 		if e != nil {
 			rt.close(ctx, s.logger)
-			return fmt.Errorf("group %q: %w", id, e)
+			return nil, fmt.Errorf("group %q: %w", id, e)
 		}
 		rt.groups[id] = res
 	}
-	s.routing = rt
-	return nil
+	return rt, nil
 }
 
 func (s *Server) newRoutingResolver(

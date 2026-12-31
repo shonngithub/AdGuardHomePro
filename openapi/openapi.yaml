@@ -103,6 +103,44 @@
         '500':
           'description': >
             Failed to apply the configuration or to reconfigure the DNS server.
+  '/dns_routing':
+    'get':
+      'tags':
+      - 'global'
+      'operationId': 'dnsRouting'
+      'summary': 'Get DNS routing configuration'
+      'responses':
+        '200':
+          'description': 'OK'
+          'content':
+            'application/json':
+              'schema':
+                'type': 'object'
+                'additionalProperties': true
+    'post':
+      'tags':
+      - 'global'
+      'operationId': 'setDnsRouting'
+      'summary': 'Validate and replace DNS routing configuration'
+      'requestBody':
+        'required': true
+        'content':
+          'application/json':
+            'schema':
+              'type': 'object'
+              'additionalProperties': true
+      'responses':
+        '200':
+          'description': 'OK'
+          'content':
+            'application/json':
+              'schema':
+                'type': 'object'
+                'additionalProperties': true
+        '400':
+          'description': 'Invalid routing configuration'
+        '503':
+          'description': 'DNS server is not running'
   '/protection':
     'post':
       'tags':
