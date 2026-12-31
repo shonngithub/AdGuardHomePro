@@ -37,7 +37,7 @@ jobs:
       - name: Build WebUI
         run: |
           npm ci --prefix client_v2
-          npm --prefix client_v2 run typecheck
+          npm --prefix client_v2 run check
           npm --prefix client_v2 run build-prod
       - name: Test DNS routing
         run: |

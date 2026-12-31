@@ -1,0 +1,135 @@
+export type Group = { upstreams: string[]; fallbacks?: string[] };
+export type Provider = { path: string; format: string; behavior?: string; category?: string };
+export type RoutingConfig = {
+    enabled: boolean;
+    default_policy: string;
+    groups: Record<string, Group>;
+    policies: Record<string, string[]>;
+    clients: Record<string, string>;
+    providers: Record<string, Provider>;
+};
+export type Rule = { kind: string; operand: string; group: string };
+export type Collection = 'groups' | 'policies' | 'clients' | 'providers';
+
+export const RULE_KINDS = [
+    'DOMAIN',
+    'DOMAIN-SUFFIX',
+    'DOMAIN-KEYWORD',
+    'DOMAIN-REGEX',
+    'GEOSITE',
+    'RULE-SET',
+    'MATCH',
+];
+
+export const normalizeRouting = (raw: Record<string, unknown>): RoutingConfig => ({
+    enabled: raw.enabled === true,
+    default_policy: (raw.default_policy as string) || 'legacy',
+    groups: (raw.groups as RoutingConfig['groups']) ?? {},
+    policies: (raw.policies as RoutingConfig['policies']) ?? {},
+    clients: (raw.clients as RoutingConfig['clients']) ?? {},
+    providers: (raw.providers as RoutingConfig['providers']) ?? {},
+});
+
+export const parseRule = (line: string): Rule => {
+    const first = line.indexOf(',');
+    const last = line.lastIndexOf(',');
+    const kind = (first < 0 ? line : line.slice(0, first)).trim();
+    return {
+        kind,
+        operand: kind !== 'MATCH' && last > first ? line.slice(first + 1, last).trim() : '',
+        group: first < 0 ? '' : line.slice(last + 1).trim(),
+    };
+};
+
+export const formatRule = (rule: Rule): string =>
+    rule.kind === 'MATCH'
+        ? `MATCH,${rule.group}`
+        : `${rule.kind},${rule.operand.trim()},${rule.group}`;
+
+export const splitLines = (value: string): string[] =>
+    value
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+
+export const moveRule = (rules: Rule[], index: number, offset: number): Rule[] => {
+    const target = index + offset;
+    if (target < 0 || target >= rules.length) return rules;
+    const result = [...rules];
+    [result[index], result[target]] = [result[target], result[index]];
+    return result;
+};
+
+export const addRule = (rules: Rule[], group: string): Rule[] => {
+    const result = [...rules];
+    const end = result.findIndex((rule) => rule.kind === 'MATCH');
+    result.splice(end < 0 ? result.length : end, 0, { kind: 'DOMAIN-SUFFIX', operand: '', group });
+    return result;
+};
+
+export const isProviderRule = (kind: string): boolean => kind === 'GEOSITE' || kind === 'RULE-SET';
+
+export const own = (record: object, name: string): boolean => Object.hasOwn(record, name);
+
+export const validName = (
+    config: RoutingConfig,
+    collection: Collection,
+    name: string,
+    existing?: string,
+): boolean =>
+    !!name.trim() &&
+    (collection === 'clients' || !name.includes(',')) &&
+    ((collection !== 'groups' && collection !== 'policies') || name !== 'legacy') &&
+    (name === existing || !own(config[collection], name));
+
+export const validRules = (config: RoutingConfig, rules: Rule[]): boolean =>
+    rules.length > 0 &&
+    rules[rules.length - 1].kind === 'MATCH' &&
+    rules.every(
+        (rule, index) =>
+            RULE_KINDS.includes(rule.kind) &&
+            own(config.groups, rule.group) &&
+            (rule.kind === 'MATCH'
+                ? index === rules.length - 1
+                : !!rule.operand.trim() &&
+                  (!isProviderRule(rule.kind) || own(config.providers, rule.operand.trim()))),
+    );
+
+export const referenced = (config: RoutingConfig, collection: Collection, id: string): boolean => {
+    if (collection === 'policies') {
+        return config.default_policy === id || Object.values(config.clients).includes(id);
+    }
+    if (collection === 'groups' || collection === 'providers') {
+        return Object.values(config.policies).some((lines) =>
+            lines.some((line) => {
+                const r = parseRule(line);
+                return collection === 'groups'
+                    ? r.group === id
+                    : isProviderRule(r.kind) && r.operand === id;
+            }),
+        );
+    }
+    return false;
+};
+
+export const replaceEntry = <K extends Collection>(
+    config: RoutingConfig,
+    collection: K,
+    name: string,
+    value: RoutingConfig[K][string],
+    existing?: string,
+): RoutingConfig => {
+    const items = { ...config[collection] };
+    if (existing !== undefined && existing !== name) delete items[existing];
+    return { ...config, [collection]: { ...items, [name]: value } };
+};
+
+export const removeEntry = (
+    config: RoutingConfig,
+    collection: Collection,
+    name: string,
+): RoutingConfig => {
+    const items = { ...config[collection] };
+    delete items[name];
+    return { ...config, [collection]: items };
+};
