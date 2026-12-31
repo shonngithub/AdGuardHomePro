@@ -120,7 +120,7 @@ export const dnsRouting = async (options?: RequestInit): Promise<Record<string, 
 };
 
 export const getSetDnsRoutingUrl = () => {
-    return `control/dns_routing`;
+    return `control/dns_routing_config`;
 };
 
 /**

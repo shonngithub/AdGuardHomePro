@@ -81,3 +81,9 @@ before enabling, use a separate preview container and verify with distinct
 clients. Feature is experimental; test against your LAN before replacing production DNS.
 
 Docker builds use GitHub Actions. Each image has a unique version tag (run number, attempt, short commit SHA), and the image tarball is retained as an Actions artifact.
+
+The authenticated routing API uses separate routes, as required by AGH's
+path-only registrar: GET `/control/dns_routing` and POST
+`/control/dns_routing_config`. The WebUI uses the same routes. Before publishing,
+CI installs the built container in empty directories, signs in, reads and saves
+a routing configuration, then restarts and verifies the persisted configuration.

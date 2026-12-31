@@ -881,7 +881,7 @@ func (s *Server) registerHandlers() {
 	s.conf.HTTPReg.Register(http.MethodGet, "/control/dns_info", s.handleGetConfig)
 	s.conf.HTTPReg.Register(http.MethodPost, "/control/dns_config", s.handleSetConfig)
 	s.conf.HTTPReg.Register(http.MethodGet, "/control/dns_routing", s.handleGetRouting)
-	s.conf.HTTPReg.Register(http.MethodPost, "/control/dns_routing", s.handleSetRouting)
+	s.conf.HTTPReg.Register(http.MethodPost, "/control/dns_routing_config", s.handleSetRouting)
 	s.conf.HTTPReg.Register(http.MethodPost, "/control/test_upstream_dns", s.handleTestUpstreamDNS)
 	s.conf.HTTPReg.Register(http.MethodPost, "/control/protection", s.handleSetProtection)
 

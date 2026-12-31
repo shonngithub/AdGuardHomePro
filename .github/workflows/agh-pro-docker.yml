@@ -65,6 +65,8 @@ jobs:
             --label "org.opencontainers.image.title=AdGuardHomePro" \
             --tag "$IMAGE:$VERSION" .
           docker run --rm "$IMAGE:$VERSION" --version
+      - name: Fresh Docker installation regression
+        run: bash scripts/test-docker-install.sh "$IMAGE:$VERSION"
       - name: Export Docker image
         run: |
           docker save "$IMAGE:$VERSION" | gzip > "adguardhomepro-$VERSION-linux-amd64.tar.gz"

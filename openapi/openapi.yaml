@@ -117,6 +117,7 @@
               'schema':
                 'type': 'object'
                 'additionalProperties': true
+  '/dns_routing_config':
     'post':
       'tags':
       - 'global'
