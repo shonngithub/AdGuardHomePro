@@ -817,6 +817,7 @@ func (s *Server) handleTestUpstreamDNS(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleCacheClear(w http.ResponseWriter, _ *http.Request) {
 	s.dnsProxy.ClearCache()
 	s.conf.ClientsContainer.ClearUpstreamCache()
+	s.clearRoutingCache()
 
 	_, _ = io.WriteString(w, "OK")
 }

@@ -1,0 +1,82 @@
+# Experimental DNS routing
+
+This opt-in backend adds named groups, client policies and ordered domain rules
+without embedding Clash. The original AGH behavior stays unchanged when disabled.
+Edit the existing AdGuardHome.yaml while stopped and restart. The original
+`upstream_dns` list remains the default for clients using the legacy policy.
+
+```yaml
+dns:
+  routing:
+    enabled: true
+    default_policy: legacy
+    groups:
+      domestic:
+        upstreams:
+          - https://223.5.5.5/dns-query
+      foreign:
+        upstreams:
+          - 192.168.0.2:1053
+        # Optional fallbacks are local to this group, never global AGH fallbacks.
+        fallbacks: []
+    policies:
+      smart:
+        - DOMAIN-SUFFIX,cn,domestic
+        - DOMAIN-SUFFIX,google.com,foreign
+        - DOMAIN-SUFFIX,youtube.com,foreign
+        - MATCH,domestic
+    clients:
+      192.168.0.110: smart
+      # CIDR and id:<AGH ClientID> are also accepted.
+```
+
+Existing custom client upstreams, configured domain-specific upstreams, single
+label/local/ARPA names, PTR and DS queries retain the original AGH path. The
+client ID takes priority over the longest matching client IP prefix. Unknown
+clients use default_policy, which defaults to legacy. All policies end in MATCH.
+Supported rules: DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX (Go RE2),
+GEOSITE, RULE-SET, MATCH. Ordered first match wins.
+
+Optional local providers (mounted read-only in Docker; absolute paths inside the
+container). The provider ID is the rule operand; the GeoSite category is
+configured independently.
+
+```yaml
+providers:
+  cn:
+    path: /opt/adguardhome/work/geosite.dat
+    format: geosite
+    category: cn
+  outside:
+    path: /opt/adguardhome/work/outside.yaml
+    format: yaml
+    behavior: domain
+policies:
+  smart:
+    - GEOSITE,cn,domestic
+    - RULE-SET,outside,foreign
+    - MATCH,domestic
+```
+
+YAML payload or text domain providers accept exact names and +.suffix; classical
+providers accept supported DOMAIN rules without outbound targets. Unsupported
+wildcards, IP/traffic rules, MRS, and GeoSite attribute selectors fail explicitly.
+Providers load on DNS configuration/restart; no automatic downloads yet.
+GeoSite uses the common protobuf GeoSiteList format. It is not a full Clash
+configuration importer.
+
+Each group uses an independent listener-free dnsproxy resolver, isolating its
+cache and fallback; group cache allocation divides the existing global cache
+size among groups (additional budget separate from legacy cache, ECS can add
+subnet cache). Optimistic refresh and pending-request coalescing are disabled
+for groups in this experimental implementation. No dnsproxy fork or new Go
+module dependency. Existing query log shows actual upstream; debug logs record
+policy/group. No new Web UI or SOCKS/CONNECT in this iteration.
+
+Clash must expose a reachable DNS listener for the AGH container, return real
+IP addresses (not Fake-IP), and not forward back to AGH. Addresses above are
+examples. DNS routing does not control device gateways or actual application
+traffic. Direct numeric self-listener references are rejected; administrators
+must avoid indirect DNS loops and configure local names in AGH. Keep a backup
+before enabling, use a separate preview container and verify with distinct
+clients. Feature is experimental pending build and integration tests.

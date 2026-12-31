@@ -163,6 +163,10 @@ type Server struct {
 	// dnsProxy is the DNS proxy for forwarding client's DNS requests.
 	dnsProxy *proxy.Proxy
 
+	// routingMu protects the independent routing resolvers and their lifetime.
+	routingMu sync.RWMutex
+	routing *routingRuntime
+
 	// internalProxy resolves internal requests from the application itself.  It
 	// isn't started and so no listen ports are required.
 	internalProxy *proxy.Proxy
@@ -305,6 +309,7 @@ func (s *Server) Close(ctx context.Context) {
 	s.stats = nil
 	s.queryLog = nil
 	s.dnsProxy = nil
+	s.closeRouting(ctx)
 
 	if err := s.ipset.close(); err != nil {
 		s.logger.ErrorContext(ctx, "closing ipset", slogutil.KeyError, err)
@@ -328,6 +333,7 @@ func (s *Server) WriteDiskConfig(dc *configmgr.DNSConfig) {
 	dc.IpsetListFileName = sc.IpsetListFileName
 	dc.UpstreamDNSFileName = sc.UpstreamDNSFileName
 	dc.UpstreamMode = sc.UpstreamMode
+	dc.Routing = sc.Routing
 
 	dc.RatelimitWhitelist = slices.Clone(sc.RatelimitWhitelist)
 	dc.TrustedProxies = slices.Clone(sc.TrustedProxies)
@@ -569,6 +575,10 @@ func (s *Server) Prepare(ctx context.Context, conf *ServerConfig) (err error) {
 	}
 
 	s.dnsProxy = dnsProxy
+
+	if err = s.prepareRouting(ctx, proxyConfig); err != nil {
+		return fmt.Errorf("preparing DNS routing: %w", err)
+	}
 
 	s.setupAddrProc()
 
@@ -833,6 +843,7 @@ func (s *Server) Stop(ctx context.Context) error {
 // stopLocked stops the DNS server without locking.  s.serverLock is expected to
 // be locked.
 func (s *Server) stopLocked(ctx context.Context) {
+	s.closeRouting(ctx)
 	// TODO(e.burkov, a.garipov):  Return critical errors, not just log them.
 	// This will require filtering all the non-critical errors in
 	// [upstream.Upstream] implementations.

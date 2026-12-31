@@ -3,6 +3,8 @@ package configmgr
 import (
 	"net/netip"
 
+	"github.com/AdguardTeam/AdGuardHome/internal/dnsrouting"
+
 	"github.com/AdguardTeam/dnsproxy/proxy"
 	"github.com/AdguardTeam/golibs/errors"
 	"github.com/AdguardTeam/golibs/netutil"
@@ -12,6 +14,9 @@ import (
 
 // DNSConfig is a block with DNS configuration params.
 type DNSConfig struct {
+	// Routing is optional DNS policy routing; nil preserves legacy behavior.
+	Routing *dnsrouting.Config `yaml:"routing,omitempty"`
+
 	// EDNSClientSubnet is the settings list for EDNS Client Subnet.
 	EDNSClientSubnet *EDNSClientSubnet `yaml:"edns_client_subnet"`
 

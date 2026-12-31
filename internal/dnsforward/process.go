@@ -491,7 +491,12 @@ func (s *Server) processUpstream(
 		return resultCodeError
 	}
 
-	if dctx.err = prx.Resolve(ctx, pctx); dctx.err != nil {
+	var routed bool
+	routed, dctx.err = s.resolveRouted(ctx, l, pctx, dctx.clientID)
+	if !routed {
+		dctx.err = prx.Resolve(ctx, pctx)
+	}
+	if dctx.err != nil {
 		return resultCodeError
 	}
 

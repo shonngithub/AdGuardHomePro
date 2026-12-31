@@ -416,6 +416,7 @@ func dnsConfigToInternal(
 	}
 
 	return dnsforward.Config{
+		Routing:                  c.Routing,
 		ClientsContainer:         clientsContainer,
 		Ratelimit:                c.Ratelimit,
 		RatelimitSubnetLenIPv4:   c.RatelimitSubnetLenIPv4,
