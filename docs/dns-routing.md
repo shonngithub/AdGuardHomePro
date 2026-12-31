@@ -70,7 +70,7 @@ cache and fallback; group cache allocation divides the existing global cache
 size among groups (additional budget separate from legacy cache, ECS can add
 subnet cache). Optimistic refresh and pending-request coalescing are disabled
 for groups in this experimental implementation. No dnsproxy fork or new Go
-module dependency. Query log details show the actual upstream, selected policy and group (including cached responses). Invalid configurations are rejected before replacing running group resolvers. A simple JSON configuration editor is provided; no SOCKS/CONNECT in this iteration.
+module dependency. Query log details show the actual upstream, selected policy and group (including cached responses). Invalid configurations are rejected before replacing running group resolvers. Native visual configuration forms are provided; no SOCKS/CONNECT in this iteration.
 
 Clash must expose a reachable DNS listener for the AGH container, return real
 IP addresses (not Fake-IP), and not forward back to AGH. Addresses above are
