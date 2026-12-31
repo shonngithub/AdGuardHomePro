@@ -144,7 +144,8 @@ export const RoutingEditor = (props: Props) => {
             case 'providers':
                 return (
                     (source() === 'local' ? !!path().trim() :
-                        validURL() && Number.isInteger(Number(interval())) && Number(interval()) >= 1 && Number(interval()) <= 720) &&
+                        validURL() && Number.isInteger(Number(interval())) &&
+                        Number(interval()) >= 1 && Number(interval()) <= 720) &&
                     (format() === 'geosite'
                         ? !!category().trim()
                         : ['auto', 'text', 'yaml'].includes(format()) &&

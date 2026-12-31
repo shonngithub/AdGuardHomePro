@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { createMemo, createSignal, For, onCleanup, onMount, Show, untrack } from 'solid-js';
 import cn from 'clsx';
 
 import { dnsRouting, setDnsRouting, dnsRoutingStatus, refreshDnsRouting } from 'panel/api/generated';
@@ -67,7 +67,9 @@ export const Routing = () => {
     onMount(() => {
         void load();
         const timer = window.setInterval(() => {
-            if (!refreshing() && !busy()) void loadStatus();
+            untrack(() => {
+                if (!refreshing() && !busy()) void loadStatus();
+            });
         }, 30000);
         onCleanup(() => window.clearInterval(timer));
     });
@@ -158,7 +160,8 @@ export const Routing = () => {
                                         <Show when={hasRemote()}>
                                             <Button size="small" variant="secondary"
                                                 disabled={busy() || refreshing() || dirty()} onClick={refresh}>
-                                                {intl.getMessage(refreshing() ? 'dns_routing_refreshing' : 'dns_routing_refresh')}
+                                                {intl.getMessage(refreshing()
+                                                    ? 'dns_routing_refreshing' : 'dns_routing_refresh')}
                                             </Button>
                                         </Show>
                                     </div>
@@ -169,7 +172,8 @@ export const Routing = () => {
                                                     variant="link"
                                                     id={`routing-provider-${index()}`}
                                                     title={name}
-                                                    value={current().providers[name]?.url ?? current().providers[name]?.path}
+                                                    value={current().providers[name]?.url ??
+                                                        current().providers[name]?.path}
                                                     description={current().providers[name]?.format}
                                                     disabled={busy() || refreshing()}
                                                     onClick={() => open('providers', name)}
@@ -179,11 +183,19 @@ export const Routing = () => {
                                                         <Show when={statuses()[name]?.count} fallback={
                                                             <span>{intl.getMessage('dns_routing_pending')}</span>
                                                         }>
-                                                            <span>{intl.getMessage('dns_routing_rule_count')}: {statuses()[name].count}</span>
-                                                            <span>{intl.getMessage('dns_routing_updated')}: {new Date(statuses()[name].updated_at).toLocaleString()}</span>
+                                                            <span>
+                                                                {intl.getMessage('dns_routing_rule_count')}: {statuses()[name].count}
+                                                            </span>
+                                                            <span>
+                                                                {intl.getMessage('dns_routing_updated')}: {' '}
+                                                                {new Date(statuses()[name].updated_at).toLocaleString()}
+                                                            </span>
                                                         </Show>
                                                         <Show when={statuses()[name]?.error}>
-                                                            <p role="status">{intl.getMessage('dns_routing_refresh_error')}: {statuses()[name].error}</p>
+                                                            <p role="status">
+                                                                {intl.getMessage('dns_routing_refresh_error')}: {' '}
+                                                                {statuses()[name].error}
+                                                            </p>
                                                         </Show>
                                                     </div>
                                                 </Show>
@@ -243,7 +255,8 @@ export const Routing = () => {
                                                 id={`routing-client-${index()}`}
                                                 title={name}
                                                 value={policyOptions(current()).find((item) =>
-                                                    item.value === current().clients[name])?.label ?? current().clients[name]}
+                                                    item.value === current().clients[name])?.label ??
+                                                    current().clients[name]}
                                                 disabled={busy() || refreshing()}
                                                 onClick={() => open('clients', name)}
                                             />
