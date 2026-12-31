@@ -1,0 +1,75 @@
+name: AGH Pro Docker
+
+on:
+  push:
+    branches: [feature/dns-routing-core, master]
+    paths-ignore:
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'shonngithub/AdGuardHomePro'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: client_v2/package-lock.json
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Version
+        shell: bash
+        run: |
+          version="v0.1.0-routing.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}.g${GITHUB_SHA:0:8}"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/shonngithub/adguardhomepro" >> "$GITHUB_ENV"
+      - name: Build WebUI
+        run: |
+          npm ci --prefix client_v2
+          npm --prefix client_v2 run build-prod
+      - name: Test DNS routing
+        run: |
+          go test -race ./internal/dnsrouting
+          go test -race ./internal/dnsforward -run '^TestRouting' -count=1
+          go test ./internal/dnsforward ./internal/configmgr
+      - name: Build Linux amd64
+        env:
+          CHANNEL: development
+          GOOS: linux
+          GOARCH: amd64
+          GOAMD64: v1
+          OUT: dist/docker/AdGuardHome_linux_amd64_
+        run: |
+          mkdir -p dist/docker
+          sh scripts/make/go-build.sh
+      - name: Build and smoke-test Docker image
+        run: |
+          docker build --platform linux/amd64 -f docker/build.Dockerfile \
+            --build-arg DIST_DIR=dist --build-arg TARGETOS=linux \
+            --build-arg TARGETARCH=amd64 --build-arg TARGETVARIANT= \
+            --build-arg VERSION="$VERSION" --build-arg VCS_REF="$GITHUB_SHA" \
+            --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.title=AdGuardHomePro" \
+            --tag "$IMAGE:$VERSION" .
+          docker run --rm "$IMAGE:$VERSION" --version
+      - name: Publish unique tag to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$VERSION"
+          echo "### Docker image" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`$IMAGE:$VERSION\`" >> "$GITHUB_STEP_SUMMARY"
+          docker image inspect --format '{{json .RepoDigests}}' "$IMAGE:$VERSION" >> "$GITHUB_STEP_SUMMARY"
