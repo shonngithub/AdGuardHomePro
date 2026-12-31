@@ -59,10 +59,21 @@ func (s *Server) buildRouting(
 	c *dnsrouting.Config,
 	base *proxy.Config,
 ) (rt *routingRuntime, err error) {
-	plan, err := dnsrouting.Compile(c)
+	plan, err := s.compileRouting(ctx, c, false)
 	if err != nil {
 		return nil, err
 	}
+	return s.buildRoutingPlan(ctx, c, base, plan)
+}
+
+func (s *Server) compileRouting(ctx context.Context, c *dnsrouting.Config, preview bool) (*dnsrouting.Plan, error) {
+	if s.subscriptions == nil {
+		return dnsrouting.Compile(c)
+	}
+	return s.subscriptions.Compile(ctx, c, false, preview)
+}
+
+func (s *Server) buildRoutingPlan(ctx context.Context, c *dnsrouting.Config, base *proxy.Config, plan *dnsrouting.Plan) (rt *routingRuntime, err error) {
 	if plan == nil {
 		return nil, nil
 	}

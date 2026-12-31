@@ -138,6 +138,20 @@ export const setDnsRouting = async (
     });
 };
 
+export const dnsRoutingStatus = async (options?: RequestInit): Promise<Record<string, unknown>> => {
+    return customFetch<Record<string, unknown>>('control/dns_routing_status', {
+        ...options,
+        method: 'GET',
+    });
+};
+
+export const refreshDnsRouting = async (options?: RequestInit): Promise<Record<string, unknown>> => {
+    return customFetch<Record<string, unknown>>('control/dns_routing_refresh', {
+        ...options,
+        method: 'POST',
+    });
+};
+
 export const getSetProtectionUrl = () => {
     return `control/protection`;
 };

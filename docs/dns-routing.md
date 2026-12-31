@@ -2,7 +2,7 @@
 
 This opt-in backend adds named groups, client policies and ordered domain rules
 without embedding Clash. The original AGH behavior stays unchanged when disabled.
-Open DNS settings → DNS routing (Pro). Add upstream groups, optional local rule providers, policies with ordered rules, and client mappings using the native visual controls. Select Apply to draft in each editor; use Save at the bottom of the routing section to apply all changes atomically. Cancel discards unsaved changes. Existing IDs are fixed while editing; remove references before deleting an item. Alternatively, edit the existing AdGuardHome.yaml while stopped and restart. The original
+Open **DNS routing** in the main menu (separate from the original DNS settings). Add upstream groups, optional remote or local rule providers, policies with ordered rules, and client mappings using the native visual controls. Select Apply to draft in each editor; use Save at the bottom of the routing section to apply all changes atomically. Cancel discards unsaved changes. Existing IDs are fixed while editing; remove references before deleting an item. Alternatively, edit the existing AdGuardHome.yaml while stopped and restart. The original
 `upstream_dns` list remains the default for clients using the legacy policy.
 
 ```yaml
@@ -61,7 +61,27 @@ policies:
 YAML payload or text domain providers accept exact names and +.suffix; classical
 providers accept supported DOMAIN rules without outbound targets. Unsupported
 wildcards, IP/traffic rules, MRS, and GeoSite attribute selectors fail explicitly.
-Providers load on DNS configuration/restart; no automatic downloads yet.
+Remote subscriptions accept HTTP(S) file URLs (HTTPS recommended; HTTP is intended for trusted LAN servers). Select Remote subscription, enter the URL, choose Auto/YAML/Text/GeoSite, and set the interval (default 24 hours, range 1–720 hours). Auto recognizes YAML payloads or text, or GeoSite when a category is provided. GeoSite category is entered explicitly. Behavior is domain or classical. Save downloads and validates the file even when routing is disabled. Automatic updates run while DNS routing is enabled; use Refresh subscriptions on the saved configuration to force updates. The page shows the last successful update, rule count and refresh errors.
+
+```yaml
+providers:
+  outside:
+    url: https://example.com/rules.yaml
+    format: auto
+    behavior: domain
+    update_interval_hours: 24
+```
+
+Use one source only (URL or absolute path). Downloads are limited to 64 MiB,
+with bounded redirects and timeouts; HTTPS certificates are validated and HTTPS
+redirects cannot downgrade to HTTP. Subscription URLs are administrator-controlled
+and can access trusted LAN servers. Downloaded files are parsed before atomic
+replacement under the persistent work directory `data/dns-routing`. A failed
+update keeps the last valid file, including after a restart, and retries after
+five minutes. On first download, an invalid/unreachable provider prevents saving
+the configuration. Refresh replaces only the compiled routing plan, preserving
+the group's independent resolver and cache. An initial configuration without a
+cached file needs network access from the container. No Clash core is added.
 GeoSite uses the common protobuf GeoSiteList format. It is not a full Clash
 configuration importer.
 
@@ -84,6 +104,6 @@ Docker builds use GitHub Actions. Each image has a unique version tag (run numbe
 
 The authenticated routing API uses separate routes, as required by AGH's
 path-only registrar: GET `/control/dns_routing` and POST
-`/control/dns_routing_config`. The WebUI uses the same routes. Before publishing,
+`/control/dns_routing_config`. The WebUI uses the same routes. GET `/control/dns_routing_status` reports remote providers and POST `/control/dns_routing_refresh` refreshes saved subscriptions. Both have unique paths. Before publishing,
 CI installs the built container in empty directories, signs in, reads and saves
 a routing configuration, then restarts and verifies the persisted configuration.

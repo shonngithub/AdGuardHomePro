@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { dnsRouting, setDnsRouting } from 'panel/api/generated';
+import { dnsRouting, setDnsRouting, dnsRoutingStatus, refreshDnsRouting } from 'panel/api/generated';
 import { Routing } from 'panel/components/DnsSettings/Routing';
 import { copyInDom } from 'panel/__tests__/helpers/copy';
 
@@ -9,6 +9,8 @@ vi.mock('panel/api/generated', async (importOriginal) => ({
     ...(await importOriginal<typeof import('panel/api/generated')>()),
     dnsRouting: vi.fn(),
     setDnsRouting: vi.fn(),
+    dnsRoutingStatus: vi.fn(),
+    refreshDnsRouting: vi.fn(),
 }));
 
 const initial = {
@@ -37,6 +39,27 @@ describe('DNS routing settings', () => {
         fireEvent.click(screen.getByRole('button', { name: copyInDom('save') }));
         await waitFor(() => expect(setDnsRouting).toHaveBeenCalledWith({ ...initial, enabled: true }));
         expect(await screen.findByText(copyInDom('dns_routing_saved'))).toBeInTheDocument();
+    });
+
+    it('shows remote subscription metadata and refreshes saved rules', async () => {
+        vi.mocked(dnsRouting).mockResolvedValue({
+            ...initial,
+            providers: { outside: { url: 'https://example.com/rules.yaml', format: 'auto' } },
+        });
+        vi.mocked(dnsRoutingStatus).mockResolvedValue({
+            outside: { count: 1, updated_at: '2026-12-31T12:00:00Z' },
+        });
+        vi.mocked(refreshDnsRouting).mockResolvedValue({
+            outside: { count: 2, updated_at: '2026-12-31T13:00:00Z' },
+        });
+        render(() => <Routing />);
+        expect(await screen.findByRole('heading', { level: 1, name: copyInDom('dns_routing_title') })).toBeInTheDocument();
+        expect(await screen.findByText('https://example.com/rules.yaml')).toBeInTheDocument();
+        await screen.findByText(`${copyInDom('dns_routing_rule_count')}: 1`);
+        fireEvent.click(screen.getByRole('button', { name: copyInDom('dns_routing_refresh') }));
+        expect(await screen.findByText(`${copyInDom('dns_routing_rule_count')}: 2`)).toBeInTheDocument();
+        expect(refreshDnsRouting).toHaveBeenCalledTimes(1);
+        expect(setDnsRouting).not.toHaveBeenCalled();
     });
 
     it('cancels local changes without posting', async () => {

@@ -5,12 +5,14 @@ set -euo pipefail
 image="${1:?usage: test-docker-install.sh IMAGE}"
 tmp="$(mktemp -d)"
 name="agh-pro-install-$RANDOM-$$"
+rule_pid=""
 
 cleanup() {
     local status=$?
     if (( status != 0 )); then
         docker logs "$name" 2>&1 || true
     fi
+    if [[ -n "$rule_pid" ]]; then kill "$rule_pid" 2>/dev/null || true; fi
     docker rm -f "$name" >/dev/null 2>&1 || true
     # The container may have created root-owned files in the temporary bind mounts.
     sudo rm -rf -- "$tmp"
@@ -77,12 +79,33 @@ curl --fail-with-body --silent --show-error --max-time 15 \
     jq -e '.enabled == false and .groups.ci.upstreams == ["192.0.2.1"]'
 get control/dns_routing | jq -e '.groups.ci.upstreams == ["192.0.2.1"]'
 
+
+# Serve a deterministic remote subscription from the Docker host bridge.
+mkdir -p "$tmp/rules"
+printf '+.example.com\n' > "$tmp/rules/domains.txt"
+gateway="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$name")"
+python3 -m http.server 18973 --bind "$gateway" --directory "$tmp/rules" > "$tmp/rules.log" 2>&1 &
+rule_pid=$!
+wait_http "http://$gateway:18973/domains.txt"
+remote_payload="$(jq -n --arg url "http://$gateway:18973/domains.txt" '{enabled:true,default_policy:"legacy",groups:{ci:{upstreams:["192.0.2.1"]}},policies:{},clients:{},providers:{test:{url:$url,format:"auto",behavior:"domain",update_interval_hours:24}}}')"
+curl --fail-with-body --silent --show-error --max-time 60 \
+    -b "$tmp/cookies" -H 'Content-Type: application/json' \
+    --data "$remote_payload" "$base/control/dns_routing_config" | jq -e '.enabled == true'
+get control/dns_routing_status | jq -e '.test.count == 1 and (.test.error | not)'
+printf '<html>bad rule file</html>\n' > "$tmp/rules/domains.txt"
+curl --fail-with-body --silent --show-error --max-time 60 \
+    -b "$tmp/cookies" -X POST "$base/control/dns_routing_refresh" | jq -e '.test.count == 1 and (.test.error | length > 0)'
+kill "$rule_pid"
+wait "$rule_pid" || true
+rule_pid=""
+
 echo "Restarting and checking persistent installation"
 docker restart "$name"
 base="http://$(docker port "$name" 80/tcp)"
 login
 get control/status | jq -e '.running == true'
-get control/dns_routing | jq -e '.enabled == false and .groups.ci.upstreams == ["192.0.2.1"]'
+get control/dns_routing | jq -e '.enabled == true and .groups.ci.upstreams == ["192.0.2.1"] and .providers.test.format == "auto"'
+get control/dns_routing_status | jq -e '.test.count == 1'
 docker exec "$name" test -s /opt/adguardhome/conf/AdGuardHome.yaml
 
 # There must be no registration panic during installation or restart.

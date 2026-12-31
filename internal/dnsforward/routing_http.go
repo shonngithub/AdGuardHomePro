@@ -44,6 +44,19 @@ func (s *Server) handleSetRouting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.serverLock.RLock()
+	running := s.isRunning
+	s.serverLock.RUnlock()
+	if !running {
+		aghhttp.ErrorAndLog(ctx, l, r, w, http.StatusServiceUnavailable, "DNS server is not running")
+		return
+	}
+	plan, err := s.compileRouting(ctx, c, true)
+	if err != nil {
+		aghhttp.ErrorAndLog(ctx, l, r, w, http.StatusBadRequest, "invalid routing configuration: %s", err)
+		return
+	}
+
 	s.serverLock.Lock()
 	if !s.isRunning || s.routingBase == nil {
 		s.serverLock.Unlock()
@@ -51,7 +64,7 @@ func (s *Server) handleSetRouting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rt, err := s.buildRouting(ctx, c, s.routingBase)
+	rt, err := s.buildRoutingPlan(ctx, c, s.routingBase, plan)
 	if err != nil {
 		s.serverLock.Unlock()
 		aghhttp.ErrorAndLog(ctx, l, r, w, http.StatusBadRequest, "invalid routing configuration: %s", err)
@@ -64,4 +77,18 @@ func (s *Server) handleSetRouting(w http.ResponseWriter, r *http.Request) {
 
 	modifier.Apply(ctx)
 	aghhttp.WriteJSONResponseOK(ctx, l, w, r, c)
+}
+
+// handleRoutingStatus returns subscription metadata without changing the configuration.
+func (s *Server) handleRoutingStatus(w http.ResponseWriter, r *http.Request) {
+	aghhttp.WriteJSONResponseOK(r.Context(), s.logger, w, r, s.subscriptionStatus())
+}
+
+// handleRefreshRouting refreshes all saved remote providers.
+func (s *Server) handleRefreshRouting(w http.ResponseWriter, r *http.Request) {
+	if err := s.refreshRouting(r.Context(), true); err != nil {
+		aghhttp.ErrorAndLog(r.Context(), s.logger, r, w, http.StatusBadRequest, "refreshing DNS routing: %s", err)
+		return
+	}
+	aghhttp.WriteJSONResponseOK(r.Context(), s.logger, w, r, s.subscriptionStatus())
 }

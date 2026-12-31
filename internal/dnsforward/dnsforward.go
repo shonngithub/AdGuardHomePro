@@ -22,6 +22,7 @@ import (
 	"github.com/AdguardTeam/AdGuardHome/internal/aghtls"
 	"github.com/AdguardTeam/AdGuardHome/internal/client"
 	"github.com/AdguardTeam/AdGuardHome/internal/configmgr"
+	"github.com/AdguardTeam/AdGuardHome/internal/dnsrouting"
 	"github.com/AdguardTeam/AdGuardHome/internal/filtering"
 	"github.com/AdguardTeam/AdGuardHome/internal/querylog"
 	"github.com/AdguardTeam/AdGuardHome/internal/rdns"
@@ -170,6 +171,10 @@ type Server struct {
 	// routingBase is the current proxy configuration, protected by serverLock.
 	routingBase *proxy.Config
 
+	// subscriptions is immutable after construction; cancel uses serverLock.
+	subscriptions *dnsrouting.SubscriptionStore
+	routingRefreshCancel context.CancelFunc
+
 	// internalProxy resolves internal requests from the application itself.  It
 	// isn't started and so no listen ports are required.
 	internalProxy *proxy.Proxy
@@ -238,6 +243,9 @@ type DNSCreateParams struct {
 	Logger *slog.Logger
 
 	LocalDomain string
+
+	// RoutingCacheDir is the persistent remote rule subscription directory.
+	RoutingCacheDir string
 }
 
 // NewServer creates a new instance of the dnsforward.Server
@@ -295,6 +303,10 @@ func NewServer(p DNSCreateParams) (s *Server, err error) {
 		defaultDNSUpstream = defaultDNSBootstrap
 	}
 
+	if p.RoutingCacheDir != "" {
+		s.subscriptions = dnsrouting.NewSubscriptionStore(p.RoutingCacheDir)
+	}
+
 	return s, nil
 }
 
@@ -312,6 +324,10 @@ func (s *Server) Close(ctx context.Context) {
 	s.stats = nil
 	s.queryLog = nil
 	s.dnsProxy = nil
+	if s.routingRefreshCancel != nil {
+		s.routingRefreshCancel()
+		s.routingRefreshCancel = nil
+	}
 	s.closeRouting(ctx)
 
 	if err := s.ipset.close(); err != nil {
@@ -521,6 +537,7 @@ func (s *Server) startLocked(ctx context.Context) error {
 	err := s.dnsProxy.Start(ctx)
 	if err == nil {
 		s.isRunning = true
+		s.startRoutingRefresh()
 	}
 
 	return err
@@ -846,6 +863,10 @@ func (s *Server) Stop(ctx context.Context) error {
 // stopLocked stops the DNS server without locking.  s.serverLock is expected to
 // be locked.
 func (s *Server) stopLocked(ctx context.Context) {
+	if s.routingRefreshCancel != nil {
+		s.routingRefreshCancel()
+		s.routingRefreshCancel = nil
+	}
 	s.closeRouting(ctx)
 	// TODO(e.burkov, a.garipov):  Return critical errors, not just log them.
 	// This will require filtering all the non-critical errors in

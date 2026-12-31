@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -20,6 +21,7 @@ type ruleSet struct {
 	suffix map[string]bool
 	other []matcher
 	count int
+	strict bool
 }
 
 func newRuleSet() *ruleSet {
@@ -29,6 +31,16 @@ func newRuleSet() *ruleSet {
 func (s *ruleSet) add(kind, value string) error {
 	if value == "" {
 		return fmt.Errorf("empty provider rule")
+	}
+	if s.strict && (kind == "DOMAIN" || kind == "DOMAIN-SUFFIX") {
+		for _, r := range Normalize(value) {
+			if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '.' || r == '-' || r == '_') {
+				return fmt.Errorf("invalid domain %q", value)
+			}
+		}
+		if strings.Trim(value, ".") == "" {
+			return fmt.Errorf("empty domain")
+		}
 	}
 	switch kind {
 	case "DOMAIN":
@@ -65,6 +77,9 @@ func (s *ruleSet) match(name string) bool {
 }
 
 func loadProvider(p Provider) (matcher, error) {
+	if p.URL != "" {
+		return nil, fmt.Errorf("remote provider requires a subscription store")
+	}
 	if !filepath.IsAbs(p.Path) {
 		return nil, fmt.Errorf("provider path must be absolute")
 	}
@@ -87,7 +102,32 @@ func loadProvider(p Provider) (matcher, error) {
 	if len(data) > maxProviderBytes {
 		return nil, fmt.Errorf("provider too large")
 	}
-	set := newRuleSet()
+	set, err := parseProvider(p, data)
+	if err != nil {
+		return nil, err
+	}
+	return set.match, nil
+}
+
+func parseProvider(p Provider, data []byte) (set *ruleSet, err error) {
+	set = newRuleSet()
+	set.strict = p.URL != ""
+	if p.Format == "auto" {
+		switch {
+		case p.Category != "":
+			p.Format = "geosite"
+		case bytes.Contains(data, []byte("payload:")):
+			p.Format = "yaml"
+		default:
+			p.Format = "text"
+		}
+	}
+	if p.Format != "geosite" && !utf8.Valid(data) {
+		return nil, fmt.Errorf("invalid UTF-8 rule set")
+	}
+	if p.Behavior == "" {
+		p.Behavior = "domain"
+	}
 	switch p.Format {
 	case "geosite":
 		err = readGeoSite(data, p.Category, set)
@@ -102,7 +142,7 @@ func loadProvider(p Provider) (matcher, error) {
 	if set.count == 0 {
 		return nil, fmt.Errorf("empty provider")
 	}
-	return set.match, nil
+	return set, nil
 }
 
 func readRuleSet(data []byte, format, behavior string, set *ruleSet) error {

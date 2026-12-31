@@ -102,7 +102,10 @@ export const RoutingEditor = (props: Props) => {
     const [name, setName] = createSignal(existing ?? '');
     const [upstreams, setUpstreams] = createSignal(group?.upstreams?.join('\n') ?? '');
     const [fallbacks, setFallbacks] = createSignal(group?.fallbacks?.join('\n') ?? '');
-    const [format, setFormat] = createSignal(provider?.format ?? 'geosite');
+    const [format, setFormat] = createSignal(provider?.format ?? 'auto');
+    const [source, setSource] = createSignal(provider?.path ? 'local' : 'remote');
+    const [url, setUrl] = createSignal(provider?.url ?? '');
+    const [interval, setInterval] = createSignal(String(provider?.update_interval_hours || 24));
     const [path, setPath] = createSignal(provider?.path ?? '');
     const [category, setCategory] = createSignal(provider?.category ?? '');
     const [behavior, setBehavior] = createSignal(provider?.behavior ?? 'domain');
@@ -119,6 +122,16 @@ export const RoutingEditor = (props: Props) => {
         setRules((old) => old.map((rule, i) => (i === index ? { ...rule, ...patch } : rule)));
     };
 
+    const validURL = () => {
+        try {
+            const parsed = new URL(url().trim());
+            return ['https:', 'http:'].includes(parsed.protocol) &&
+                !!parsed.hostname && !parsed.username && !parsed.password && !parsed.hash;
+        } catch {
+            return false;
+        }
+    };
+
     const valid = () => {
         if (!validName(config, kind, existing ?? name().trim(), existing)) return false;
         switch (kind) {
@@ -130,10 +143,11 @@ export const RoutingEditor = (props: Props) => {
                 return policy() === 'legacy' || Object.hasOwn(config.policies, policy());
             case 'providers':
                 return (
-                    !!path().trim() &&
+                    (source() === 'local' ? !!path().trim() :
+                        validURL() && Number.isInteger(Number(interval())) && Number(interval()) >= 1 && Number(interval()) <= 720) &&
                     (format() === 'geosite'
                         ? !!category().trim()
-                        : ['text', 'yaml'].includes(format()) &&
+                        : ['auto', 'text', 'yaml'].includes(format()) &&
                           ['domain', 'classical'].includes(behavior()))
                 );
         }
@@ -160,9 +174,11 @@ export const RoutingEditor = (props: Props) => {
             case 'providers':
                 props.onChange(
                     replaceEntry(config, kind, id, {
-                        path: path().trim(),
+                        ...(source() === 'local'
+                            ? { path: path().trim() }
+                            : { url: url().trim(), update_interval_hours: Number(interval()) }),
                         format: format(),
-                        ...(format() === 'geosite'
+                        ...(format() === 'geosite' || (format() === 'auto' && category().trim())
                             ? { category: category().trim() }
                             : { behavior: behavior() }),
                     }, existing),
@@ -230,27 +246,47 @@ export const RoutingEditor = (props: Props) => {
                     </Match>
                     <Match when={kind === 'providers'}>
                         <RoutingSelect
-                            label={intl.getMessage('dns_routing_format')}
-                            value={format()}
-                            choices={namedOptions(['geosite', 'yaml', 'text'])}
-                            onChange={setFormat}
+                            label={intl.getMessage('dns_routing_source')}
+                            value={source()}
+                            choices={[
+                                { value: 'remote', label: intl.getMessage('dns_routing_remote') },
+                                { value: 'local', label: intl.getMessage('dns_routing_local') },
+                            ]}
+                            onChange={setSource}
                         />
-                        <Input
-                            id="routing-provider-path"
-                            label={intl.getMessage('dns_routing_path')}
-                            placeholder="/opt/adguardhome/conf/geosite.dat"
-                            value={path()}
-                            onInput={(e) => setPath(e.currentTarget.value)}
-                            onCard
-                        />
-                        <Show when={format() === 'geosite'} fallback={
-                            <RoutingSelect
-                                label={intl.getMessage('dns_routing_behavior')}
-                                value={behavior()}
-                                choices={namedOptions(['domain', 'classical'])}
-                                onChange={setBehavior}
+                        <Show when={source() === 'remote'} fallback={
+                            <Input
+                                id="routing-provider-path"
+                                label={intl.getMessage('dns_routing_path')}
+                                placeholder="/opt/adguardhome/work/geosite.dat"
+                                value={path()}
+                                onInput={(e) => setPath(e.currentTarget.value)}
+                                onCard
                             />
                         }>
+                            <Input
+                                id="routing-provider-url"
+                                label={intl.getMessage('dns_routing_url')}
+                                placeholder="https://example.com/rules.yaml"
+                                value={url()}
+                                onInput={(e) => setUrl(e.currentTarget.value)}
+                                onCard
+                            />
+                            <Input
+                                id="routing-provider-interval"
+                                label={intl.getMessage('dns_routing_interval')}
+                                value={interval()}
+                                onInput={(e) => setInterval(e.currentTarget.value)}
+                                onCard
+                            />
+                        </Show>
+                        <RoutingSelect
+                            label={intl.getMessage('dns_routing_format')}
+                            value={format()}
+                            choices={[{ value: 'auto', label: intl.getMessage('dns_routing_auto') }, ...namedOptions(['geosite', 'yaml', 'text'])]}
+                            onChange={setFormat}
+                        />
+                        <Show when={format() === 'geosite' || format() === 'auto'}>
                             <Input
                                 id="routing-provider-category"
                                 label={intl.getMessage('dns_routing_category')}
@@ -258,6 +294,14 @@ export const RoutingEditor = (props: Props) => {
                                 value={category()}
                                 onInput={(e) => setCategory(e.currentTarget.value)}
                                 onCard
+                            />
+                        </Show>
+                        <Show when={format() !== 'geosite' && !(format() === 'auto' && category().trim())}>
+                            <RoutingSelect
+                                label={intl.getMessage('dns_routing_behavior')}
+                                value={behavior()}
+                                choices={namedOptions(['domain', 'classical'])}
+                                onChange={setBehavior}
                             />
                         </Show>
                         <p class={theme.text.t3}>{intl.getMessage('dns_routing_provider_hint')}</p>

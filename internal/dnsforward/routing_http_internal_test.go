@@ -68,6 +68,8 @@ func TestRoutingHTTPRegistration(t *testing.T) {
 		want   int
 	}{
 		{http.MethodGet, "/control/dns_routing", "", http.StatusOK},
+		{http.MethodGet, "/control/dns_routing_status", "", http.StatusOK},
+		{http.MethodPost, "/control/dns_routing_refresh", "", http.StatusBadRequest},
 		{http.MethodPost, "/control/dns_routing_config", "null", http.StatusBadRequest},
 		{http.MethodPost, "/control/dns_routing", "{}", http.StatusMethodNotAllowed},
 		{http.MethodGet, "/control/dns_routing_config", "", http.StatusMethodNotAllowed},

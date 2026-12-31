@@ -117,6 +117,36 @@
               'schema':
                 'type': 'object'
                 'additionalProperties': true
+  '/dns_routing_status':
+    'get':
+      'tags':
+      - 'global'
+      'operationId': 'dnsRoutingStatus'
+      'summary': 'Get DNS routing subscription status'
+      'responses':
+        '200':
+          'description': 'OK'
+          'content':
+            'application/json':
+              'schema':
+                'type': 'object'
+                'additionalProperties': true
+  '/dns_routing_refresh':
+    'post':
+      'tags':
+      - 'global'
+      'operationId': 'refreshDnsRouting'
+      'summary': 'Refresh saved DNS routing subscriptions'
+      'responses':
+        '200':
+          'description': 'OK'
+          'content':
+            'application/json':
+              'schema':
+                'type': 'object'
+                'additionalProperties': true
+        '400':
+          'description': 'Refresh failed'
   '/dns_routing_config':
     'post':
       'tags':

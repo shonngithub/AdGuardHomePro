@@ -24,9 +24,11 @@ type Group struct {
 	Fallbacks []string `yaml:"fallbacks,omitempty" json:"fallbacks,omitempty"`
 }
 
-// Provider is a local rule provider, loaded when the DNS server is configured.
+// Provider is a local file or remote rule subscription.
 type Provider struct {
-	Path string `yaml:"path" json:"path"`
+	Path string `yaml:"path,omitempty" json:"path,omitempty"`
+	URL string `yaml:"url,omitempty" json:"url,omitempty"`
+	UpdateIntervalHours uint `yaml:"update_interval_hours,omitempty" json:"update_interval_hours,omitempty"`
 	Format string `yaml:"format" json:"format"`
 	Behavior string `yaml:"behavior,omitempty" json:"behavior,omitempty"`
 	Category string `yaml:"category,omitempty" json:"category,omitempty"`
@@ -92,6 +94,10 @@ func domainMatcher(kind, value string) (matcher, error) {
 // Compile validates and compiles the configuration.  Legacy is reserved for
 // clients that should continue to use the original AGH upstream settings.
 func Compile(c *Config) (p *Plan, err error) {
+	return compile(c, loadProvider)
+}
+
+func compile(c *Config, load func(Provider) (matcher, error)) (p *Plan, err error) {
 	if c == nil || !c.Enabled {
 		return nil, nil
 	}
@@ -116,7 +122,7 @@ func Compile(c *Config) (p *Plan, err error) {
 		if name == "" {
 			return nil, fmt.Errorf("empty provider name")
 		}
-		m, e := loadProvider(provider)
+		m, e := load(provider)
 		if e != nil {
 			return nil, fmt.Errorf("provider %q: %w", name, e)
 		}

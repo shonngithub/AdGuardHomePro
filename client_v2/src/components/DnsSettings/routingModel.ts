@@ -1,5 +1,13 @@
 export type Group = { upstreams: string[]; fallbacks?: string[] };
-export type Provider = { path: string; format: string; behavior?: string; category?: string };
+export type Provider = {
+    path?: string;
+    url?: string;
+    update_interval_hours?: number;
+    format: string;
+    behavior?: string;
+    category?: string;
+};
+export type ProviderStatus = { count: number; updated_at: string; error?: string };
 export type RoutingConfig = {
     enabled: boolean;
     default_policy: string;
