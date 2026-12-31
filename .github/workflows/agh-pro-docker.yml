@@ -43,7 +43,7 @@ jobs:
         run: |
           go test -race ./internal/dnsrouting
           go test -race ./internal/dnsforward -run '^TestRouting' -count=1
-          go test ./internal/dnsforward ./internal/configmgr
+          go test ./internal/dnsforward ./internal/configmgr ./internal/querylog
       - name: Build Linux amd64
         env:
           CHANNEL: development
@@ -56,7 +56,7 @@ jobs:
           sh scripts/make/go-build.sh
       - name: Build and smoke-test Docker image
         run: |
-          docker build --platform linux/amd64 -f docker/build.Dockerfile \
+          docker buildx build --load --provenance=false --sbom=false --platform linux/amd64 -f docker/build.Dockerfile \
             --build-arg DIST_DIR=dist --build-arg TARGETOS=linux \
             --build-arg TARGETARCH=amd64 --build-arg TARGETVARIANT= \
             --build-arg VERSION="$VERSION" --build-arg VCS_REF="$GITHUB_SHA" \
@@ -65,12 +65,24 @@ jobs:
             --label "org.opencontainers.image.title=AdGuardHomePro" \
             --tag "$IMAGE:$VERSION" .
           docker run --rm "$IMAGE:$VERSION" --version
+      - name: Export Docker image
+        run: |
+          docker save "$IMAGE:$VERSION" | gzip > "adguardhomepro-$VERSION-linux-amd64.tar.gz"
+          sha256sum "adguardhomepro-$VERSION-linux-amd64.tar.gz" > "adguardhomepro-$VERSION-linux-amd64.tar.gz.sha256"
+          echo "### Docker image" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`$IMAGE:$VERSION\`" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adguardhomepro-${{ env.VERSION }}-linux-amd64
+          path: |
+            adguardhomepro-*.tar.gz
+            adguardhomepro-*.tar.gz.sha256
+          retention-days: 30
+          compression-level: 0
       - name: Publish unique tag to GHCR
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE:$VERSION"
-          echo "### Docker image" >> "$GITHUB_STEP_SUMMARY"
-          echo "\`$IMAGE:$VERSION\`" >> "$GITHUB_STEP_SUMMARY"
           docker image inspect --format '{{json .RepoDigests}}' "$IMAGE:$VERSION" >> "$GITHUB_STEP_SUMMARY"

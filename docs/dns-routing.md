@@ -2,7 +2,7 @@
 
 This opt-in backend adds named groups, client policies and ordered domain rules
 without embedding Clash. The original AGH behavior stays unchanged when disabled.
-Edit the existing AdGuardHome.yaml while stopped and restart. The original
+Open DNS settings → DNS routing (Pro) to edit and apply the JSON configuration. Alternatively, edit the existing AdGuardHome.yaml while stopped and restart. The original
 `upstream_dns` list remains the default for clients using the legacy policy.
 
 ```yaml
@@ -70,8 +70,7 @@ cache and fallback; group cache allocation divides the existing global cache
 size among groups (additional budget separate from legacy cache, ECS can add
 subnet cache). Optimistic refresh and pending-request coalescing are disabled
 for groups in this experimental implementation. No dnsproxy fork or new Go
-module dependency. Existing query log shows actual upstream; debug logs record
-policy/group. No new Web UI or SOCKS/CONNECT in this iteration.
+module dependency. Query log details show the actual upstream, selected policy and group (including cached responses). Invalid configurations are rejected before replacing running group resolvers. A simple JSON configuration editor is provided; no SOCKS/CONNECT in this iteration.
 
 Clash must expose a reachable DNS listener for the AGH container, return real
 IP addresses (not Fake-IP), and not forward back to AGH. Addresses above are
@@ -79,4 +78,6 @@ examples. DNS routing does not control device gateways or actual application
 traffic. Direct numeric self-listener references are rejected; administrators
 must avoid indirect DNS loops and configure local names in AGH. Keep a backup
 before enabling, use a separate preview container and verify with distinct
-clients. Feature is experimental pending build and integration tests.
+clients. Feature is experimental; test against your LAN before replacing production DNS.
+
+Docker builds use GitHub Actions. Each image has a unique version tag (run number, attempt, short commit SHA), and the image tarball is retained as an Actions artifact.

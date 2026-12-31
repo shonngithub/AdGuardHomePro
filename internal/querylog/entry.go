@@ -29,6 +29,8 @@ type logEntry struct {
 	ClientProto ClientProto `json:"CP"`
 
 	Upstream string `json:",omitempty"`
+	RoutingPolicy string `json:",omitempty"`
+	RoutingGroup string `json:",omitempty"`
 
 	Answer     []byte `json:",omitempty"`
 	OrigAnswer []byte `json:",omitempty"`

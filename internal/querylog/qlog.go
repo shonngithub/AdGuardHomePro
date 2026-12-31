@@ -193,6 +193,8 @@ func newLogEntry(ctx context.Context, logger *slog.Logger, params *AddParams) (e
 
 		Result:   *params.Result,
 		Upstream: params.Upstream,
+		RoutingPolicy: params.RoutingPolicy,
+		RoutingGroup: params.RoutingGroup,
 
 		IP: params.ClientIP,
 

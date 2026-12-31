@@ -158,6 +158,14 @@ var logEntryHandlers = map[string]logEntryHandler{
 
 		return nil
 	},
+	"RoutingPolicy": func(t json.Token, ent *logEntry) error {
+		ent.RoutingPolicy, _ = t.(string)
+		return nil
+	},
+	"RoutingGroup": func(t json.Token, ent *logEntry) error {
+		ent.RoutingGroup, _ = t.(string)
+		return nil
+	},
 	"Elapsed": func(t json.Token, ent *logEntry) error {
 		v, ok := t.(json.Number)
 		if !ok {

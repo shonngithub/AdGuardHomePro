@@ -36,6 +36,10 @@ type dnsContext struct {
 	// clientID is the ClientID from DoH, DoQ, or DoT, if provided.
 	clientID string
 
+	// routingPolicy and routingGroup identify the actual selected DNS route.
+	routingPolicy string
+	routingGroup string
+
 	// startTime is the time at which the processing of the request has started.
 	startTime time.Time
 
@@ -492,7 +496,7 @@ func (s *Server) processUpstream(
 	}
 
 	var routed bool
-	routed, dctx.err = s.resolveRouted(ctx, l, pctx, dctx.clientID)
+	routed, dctx.routingPolicy, dctx.routingGroup, dctx.err = s.resolveRouted(ctx, l, pctx, dctx.clientID)
 	if !routed {
 		dctx.err = prx.Resolve(ctx, pctx)
 	}

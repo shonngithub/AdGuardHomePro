@@ -72,6 +72,11 @@ func (l *queryLog) entryToJSON(
 		jsonEntry["client_info"] = entry.client
 	}
 
+	if entry.RoutingGroup != "" {
+		jsonEntry["routing_policy"] = entry.RoutingPolicy
+		jsonEntry["routing_group"] = entry.RoutingGroup
+	}
+
 	if entry.ClientID != "" {
 		jsonEntry["client_id"] = entry.ClientID
 	}

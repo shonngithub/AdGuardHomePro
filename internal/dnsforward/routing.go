@@ -239,26 +239,26 @@ func (s *Server) resolveRouted(
 	l *slog.Logger,
 	d *proxy.DNSContext,
 	clientID string,
-) (handled bool, err error) {
+) (handled bool, policy, group string, err error) {
 	s.routingMu.RLock()
 	defer s.routingMu.RUnlock()
 	rt := s.routing
 	if rt == nil || d.CustomUpstreamConfig != nil || !d.Addr.IsValid() ||
 		d.RequestedPrivateRDNS != (netip.Prefix{}) {
-		return false, nil
+		return false, "", "", nil
 	}
 	q := d.Req.Question[0]
 	if q.Qtype == dns.TypePTR || q.Qtype == dns.TypeDS || rt.protectedName(q.Name) {
-		return false, nil
+		return false, "", "", nil
 	}
-	policy, group := rt.plan.Select(clientID, d.Addr.Addr(), q.Name)
+	policy, group = rt.plan.Select(clientID, d.Addr.Addr(), q.Name)
 	if group == "" {
-		return false, nil
+		return false, "", "", nil
 	}
 	r := rt.groups[group]
 	if r == nil {
-		return true, fmt.Errorf("routing resolver unavailable")
+		return true, policy, group, fmt.Errorf("routing resolver unavailable")
 	}
 	l.DebugContext(ctx, "DNS routing", "policy", policy, "group", group)
-	return true, r.proxy.Resolve(ctx, d)
+	return true, policy, group, r.proxy.Resolve(ctx, d)
 }

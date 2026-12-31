@@ -16,6 +16,10 @@ export interface QueryLogItem {
     cached?: boolean;
     /** Upstream URL starting with tcp://, tls://, https://, or with an IP address. */
     upstream?: string;
+    /** Selected DNS routing policy, when routed. */
+    routing_policy?: string;
+    /** Selected DNS routing upstream group, when routed. */
+    routing_group?: string;
     /** If true, the response had the Authenticated Data (AD) flag set. */
     answer_dnssec?: boolean;
     /** The client's IP address. */

@@ -2160,6 +2160,12 @@
           'description': >
             Upstream URL starting with tcp://, tls://, https://, or with an IP
             address.
+        'routing_policy':
+          'type': 'string'
+          'description': 'Selected DNS routing policy, when routed.'
+        'routing_group':
+          'type': 'string'
+          'description': 'Selected DNS routing upstream group, when routed.'
         'answer_dnssec':
           'description': >
             If true, the response had the Authenticated Data (AD) flag set.

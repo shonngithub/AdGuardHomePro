@@ -79,7 +79,10 @@ func TestRoutingResolverIsolation(t *testing.T) {
 			Req: req,
 			Proto: proxy.ProtoUDP,
 		}
-		handled, e := s.resolveRouted(context.Background(), slog.Default(), d, "")
+		handled, policy, group, e := s.resolveRouted(context.Background(), slog.Default(), d, "")
+		if handled && (policy == "" || group == "") {
+			t.Fatal("routed query lacks policy/group metadata")
+		}
 		return handled, d.Res, e
 	}
 	for _, tc := range []struct {

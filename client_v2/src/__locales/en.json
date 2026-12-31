@@ -310,6 +310,8 @@
   "dns_server_addresses_placeholder": "IP addresses, sdns://, quic://, https://, h3://, or tls://",
   "dns_server_addresses_title": "Server addresses",
   "dns_routing_desc": "Optional DNS routing. Configure named upstream groups, client policies and local rule providers in JSON. Disabled by default; unmatched clients use legacy DNS settings.",
+  "dns_routing_policy": "Routing policy:",
+  "dns_routing_group": "Upstream group:",
   "dns_routing_invalid": "Enter a JSON object.",
   "dns_routing_json": "DNS routing configuration (JSON)",
   "dns_routing_saved": "DNS routing configuration saved.",

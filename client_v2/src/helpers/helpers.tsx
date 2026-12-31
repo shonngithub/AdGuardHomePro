@@ -66,6 +66,8 @@ export type NormalizedQueryLogItem = {
     answer_dnssec?: boolean;
     elapsedMs?: string;
     upstream?: string;
+    routing_policy?: string;
+    routing_group?: string;
     cached?: boolean;
     ecs?: string;
 };
@@ -120,6 +122,8 @@ export const normalizeLogs = (logs: QueryLogItem[]): NormalizedQueryLogItem[] =>
             service_name,
             original_answer,
             upstream,
+            routing_policy,
+            routing_group,
             cached,
             ecs,
         } = log;
@@ -165,6 +169,7 @@ export const normalizeLogs = (logs: QueryLogItem[]): NormalizedQueryLogItem[] =>
             answer_dnssec,
             elapsedMs,
             upstream,
+            ...(routing_group ? { routing_group, routing_policy } : {}),
             cached,
             ecs,
         };
