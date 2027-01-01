@@ -13,7 +13,7 @@ permissions:
 jobs:
   build:
     if: github.repository == 'shonngithub/AdGuardHomePro'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
       contents: read
