@@ -108,6 +108,10 @@ get control/dns_routing | jq -e '.enabled == true and .groups.ci.upstreams == ["
 get control/dns_routing_status | jq -e '.test.count == 1'
 docker exec "$name" test -s /opt/adguardhome/conf/AdGuardHome.yaml
 
+if [[ "${ROUTING_BROWSER_TEST:-0}" == 1 ]]; then
+    node client_v2/tests/routing-browser.mjs "$base"
+fi
+
 # There must be no registration panic during installation or restart.
 docker logs "$name" > "$tmp/container.log" 2>&1
 if grep -Ei 'panic serving|conflicts with pattern|duplicated value' "$tmp/container.log"; then

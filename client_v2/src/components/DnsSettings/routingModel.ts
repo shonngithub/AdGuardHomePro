@@ -173,3 +173,51 @@ export const removeEntry = (
     delete items[name];
     return { ...config, [collection]: items };
 };
+
+/** Import only the DNS routing section, not an entire AdGuardHome backup. */
+export const MAX_ROUTING_IMPORT_BYTES = 2 * 1024 * 1024;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+    value !== null && typeof value === 'object' && !Array.isArray(value);
+
+const isStrings = (value: unknown): value is string[] =>
+    Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+const matchesFields = (value: unknown, fields: Record<string, (v: unknown) => boolean>): boolean =>
+    isRecord(value) && Object.entries(value).every(([key, item]) =>
+        Object.hasOwn(fields, key) && fields[key](item));
+
+const isString = (value: unknown): value is string => typeof value === 'string';
+
+export const exportRouting = (config: RoutingConfig): string => JSON.stringify(config, null, 2) + '\n';
+
+export const importRouting = (text: string): RoutingConfig => {
+    const raw: unknown = JSON.parse(text.replace(/^\uFEFF/, ''));
+    const fail = () => { throw new Error('Invalid DNS routing configuration'); };
+    if (!isRecord(raw) || typeof raw.enabled !== 'boolean' || !isString(raw.default_policy) ||
+        !isRecord(raw.groups) || !isRecord(raw.policies) ||
+        !isRecord(raw.clients) || !isRecord(raw.providers) ||
+        Object.keys(raw).some((key) => ![
+            'enabled', 'default_policy', 'groups', 'policies', 'clients', 'providers',
+        ].includes(key))) return fail();
+
+    if (Object.keys(raw.groups).length > 32 ||
+        !Object.values(raw.groups).every((group) => matchesFields(group, {
+            source: (v) => v === '' || v === 'custom' || v === 'inherit',
+            proxy: isString, upstreams: isStrings, fallbacks: isStrings,
+        })) ||
+        !Object.values(raw.providers).every((provider) => isRecord(provider) &&
+            isString(provider.format) && matchesFields(provider, {
+                path: isString, url: isString, format: isString, behavior: isString, category: isString,
+                update_interval_hours: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0,
+            })) ||
+        !Object.values(raw.policies).every(isStrings) ||
+        !Object.values(raw.clients).every(isString)) return fail();
+
+    const config = normalizeRouting(raw);
+    const policyExists = (name: string) => name === 'legacy' || own(config.policies, name);
+    if (!policyExists(config.default_policy) || !Object.values(config.clients).every(policyExists) ||
+        !Object.values(config.policies).every((rules) => validRules(config, rules.map(parseRule)))) return fail();
+
+    return config;
+};

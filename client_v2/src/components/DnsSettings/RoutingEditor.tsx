@@ -216,7 +216,7 @@ export const RoutingEditor = (props: Props) => {
 
     return (
         <ConfigDialog
-            class={s.routingDialog}
+            scrollBody
             open
             title={collectionTitle(kind)}
             onClose={props.onClose}
@@ -381,16 +381,16 @@ export const RoutingEditor = (props: Props) => {
                                     <div class={s.ruleHeader}>
                                         <strong>{intl.getMessage('dns_routing_rule')} {index + 1}</strong>
                                         <div class={s.actions}>
-                                            <Button size="small" variant="secondary" disabled={index === 0}
+                                            <Button compact size="small" variant="secondary" disabled={index === 0}
                                                 onClick={() => setRules((old) => moveRule(old, index, -1))}>
                                                 {intl.getMessage('dns_routing_up')}
                                             </Button>
-                                            <Button size="small" variant="secondary"
+                                            <Button compact size="small" variant="secondary"
                                                 disabled={index === rules().length - 1}
                                                 onClick={() => setRules((old) => moveRule(old, index, 1))}>
                                                 {intl.getMessage('dns_routing_down')}
                                             </Button>
-                                            <Button size="small" variant="secondary"
+                                            <Button compact size="small" variant="secondary"
                                                 onClick={() => setRules((old) => old.filter((_, i) => i !== index))}>
                                                 {intl.getMessage('remove')}
                                             </Button>

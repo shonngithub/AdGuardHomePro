@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { dnsRouting, setDnsRouting, dnsRoutingStatus, refreshDnsRouting } from 'panel/api/generated';
 import { Routing } from 'panel/components/DnsSettings/Routing';
-import styles from 'panel/components/DnsSettings/Routing.module.pcss';
 import { copyInDom } from 'panel/__tests__/helpers/copy';
 
 vi.mock('panel/api/generated', async (importOriginal) => ({
@@ -68,8 +67,10 @@ describe('DNS routing settings', () => {
         await screen.findByText('domestic');
         fireEvent.click(screen.getByText(copyInDom('dns_routing_add_provider')));
         const submit = await screen.findByTestId('config-dialog-save');
-        expect(submit.closest('.rc-dialog-wrap')).toHaveClass(styles.routingDialog);
-        expect(submit.closest('.dialog-body')?.querySelector('fieldset')).not.toBeNull();
+        const scroll = screen.getByTestId('config-dialog-scroll');
+        expect(scroll.querySelector('fieldset')).not.toBeNull();
+        expect(scroll).not.toContainElement(submit);
+        expect(scroll.parentElement).toContainElement(submit);
     });
 
     it('shows inherited upstreams and edits a proxy address without losing the routing config', async () => {
@@ -100,6 +101,26 @@ describe('DNS routing settings', () => {
                 },
             },
         }));
+    });
+
+    it('imports a complete draft without posting and preserves it on invalid import', async () => {
+        render(() => <Routing />);
+        await screen.findByText('domestic');
+        const input = document.getElementById('routing-import-file') as HTMLInputElement;
+        const next = { ...initial, groups: { replacement: { source: 'inherit' } } };
+        const selectFile = (content: string) => {
+            const file = new File([content], 'routing.json', { type: 'application/json' });
+            Object.defineProperty(file, 'text', { value: async () => content });
+            fireEvent.change(input, { target: { files: [file] } });
+        };
+        selectFile(JSON.stringify(next));
+        await screen.findByText('replacement');
+        expect(setDnsRouting).not.toHaveBeenCalled();
+        selectFile('{}');
+        await screen.findByText(copyInDom('dns_routing_import_invalid'));
+        expect(screen.getByText('replacement')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: copyInDom('save') }));
+        await waitFor(() => expect(setDnsRouting).toHaveBeenCalledWith(next));
     });
 
     it('cancels local changes without posting', async () => {

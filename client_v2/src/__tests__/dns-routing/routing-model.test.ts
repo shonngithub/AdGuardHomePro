@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
     addRule,
     formatRule,
+    exportRouting,
+    importRouting,
     moveRule,
     normalizeRouting,
     parseRule,
@@ -35,6 +37,17 @@ describe('DNS routing configuration editor', () => {
             clients: {},
             providers: {},
         });
+    });
+
+    it('round-trips all routing settings and rejects unrelated or malformed backups', () => {
+        const config = fixture();
+        expect(importRouting(exportRouting(config))).toEqual(config);
+        expect(() => importRouting('{}')).toThrow();
+        expect(() => importRouting(JSON.stringify({ ...config, groups: [] }))).toThrow();
+        expect(() => importRouting(JSON.stringify({ ...config, extra: true }))).toThrow();
+        expect(() => importRouting(JSON.stringify({ ...config, clients: { phone: 'missing' } }))).toThrow();
+        expect(() => importRouting(JSON.stringify({ ...config, policies: { smart: ['MATCH,missing'] } }))).toThrow();
+        expect(() => importRouting(JSON.stringify({ ...config, groups: { bad: { upstreams: 1 } } }))).toThrow();
     });
 
     it('preserves commas in regular expressions and MATCH rules', () => {

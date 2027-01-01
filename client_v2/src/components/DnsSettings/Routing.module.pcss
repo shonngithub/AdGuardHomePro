@@ -78,31 +78,30 @@
     }
 }
 
-/* Keep the rounded dialog shell, header and footer out of the scrolling area. */
-.routingDialog :global(.dialog-content) {
-    display: flex;
-    flex-direction: column;
-    max-height: calc(100dvh - 32px);
-    overflow: hidden;
-}
-
-.routingDialog :global(.dialog-body) {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-    min-height: 0;
-}
-
-.routingDialog :global(.dialog-body) > fieldset {
-    flex: 1 1 auto;
-    min-height: 0;
+.ruleHeader .actions > button,
+.actions > button,
+.transfer > button {
+    width: auto;
     min-width: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding-bottom: 12px;
+    max-width: 100%;
 }
 
-.routingDialog :global(.dialog-body) > fieldset + div {
-    flex-shrink: 0;
+.ruleHeader .actions > button {
+    padding: 8px 12px;
+    height: 36px;
+}
+
+.transfer {
+    display: flex;
+    align-items: center;
     flex-wrap: wrap;
+    gap: 8px;
+}
+
+.transferHint {
+    margin: 0;
+}
+
+.fileInput {
+    display: none;
 }

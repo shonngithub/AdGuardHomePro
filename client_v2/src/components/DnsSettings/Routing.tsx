@@ -8,7 +8,10 @@ import { SettingRow } from 'panel/common/ui/SettingRow';
 import theme from 'panel/lib/theme';
 
 import { RoutingEditor, RoutingSelect, policyOptions } from './RoutingEditor';
-import { normalizeRouting, type Collection, type RoutingConfig, type ProviderStatus } from './routingModel';
+import {
+    exportRouting, importRouting, MAX_ROUTING_IMPORT_BYTES, normalizeRouting,
+    type Collection, type RoutingConfig, type ProviderStatus,
+} from './routingModel';
 import s from './Routing.module.pcss';
 
 type Selection = { collection: Collection; name?: string };
@@ -22,6 +25,8 @@ export const Routing = () => {
     const [saved, setSaved] = createSignal(false);
     const [statuses, setStatuses] = createSignal<Record<string, ProviderStatus>>({});
     const [refreshing, setRefreshing] = createSignal(false);
+    const [importing, setImporting] = createSignal(false);
+    let fileInput: HTMLInputElement;
     const dirty = createMemo(() => JSON.stringify(config()) !== JSON.stringify(original()));
 
     const hasRemote = () => Object.values(original()?.providers ?? {}).some((p) => !!p.url);
@@ -80,6 +85,41 @@ export const Routing = () => {
         setError('');
     };
 
+    const download = () => {
+        const next = config();
+        if (!next) return;
+        const blob = new Blob([exportRouting(next)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'adguardhomepro-dns-routing.json';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
+    const upload = async (event: Event & { currentTarget: HTMLInputElement }) => {
+        const input = event.currentTarget;
+        const file = input.files?.[0];
+        input.value = '';
+        if (!file || busy() || refreshing() || importing()) return;
+        if (file.size > MAX_ROUTING_IMPORT_BYTES) {
+            setError(intl.getMessage('dns_routing_import_size'));
+            return;
+        }
+        setImporting(true);
+        try {
+            const next = importRouting(await file.text());
+            if (dirty() && !window.confirm(intl.getMessage('dns_routing_import_replace'))) return;
+            update(next);
+        } catch {
+            setError(intl.getMessage('dns_routing_import_invalid'));
+        } finally {
+            setImporting(false);
+        }
+    };
+
     const save = async () => {
         const next = config();
         if (!next || !dirty() || busy()) return;
@@ -127,9 +167,31 @@ export const Routing = () => {
                                     title={intl.getMessage('dns_routing_enabled')}
                                     description={intl.getMessage('dns_routing_desc')}
                                     checked={current().enabled}
-                                    disabled={busy() || refreshing()}
+                                    disabled={busy() || refreshing() || importing()}
                                     onChange={(enabled) => update({ ...current(), enabled })}
                                 />
+                                <div class={s.transfer}>
+                                    <Button id="routing-export" compact variant="secondary"
+                                        disabled={busy() || refreshing() || importing()} onClick={download}>
+                                        {intl.getMessage('dns_routing_export')}
+                                    </Button>
+                                    <Button id="routing-import" compact variant="secondary"
+                                        disabled={busy() || refreshing() || importing()}
+                                        onClick={() => fileInput.click()}>
+                                        {intl.getMessage('dns_routing_import')}
+                                    </Button>
+                                    <input
+                                        ref={fileInput}
+                                        id="routing-import-file"
+                                        type="file"
+                                        accept=".json,application/json"
+                                        class={s.fileInput}
+                                        onChange={upload}
+                                    />
+                                </div>
+                                <p class={cn(theme.text.t3, s.transferHint)}>
+                                    {intl.getMessage('dns_routing_transfer_hint')}
+                                </p>
                                 <div class={s.list}>
                                     <h3 class={theme.title.h5}>{intl.getMessage('dns_routing_groups')}</h3>
                                     <For each={groupNames()}>
@@ -143,7 +205,7 @@ export const Routing = () => {
                                                     : current().groups[name]?.upstreams?.join(', ')}
                                                 description={current().groups[name]?.proxy ||
                                                     intl.getMessage('dns_routing_egress_direct')}
-                                                disabled={busy() || refreshing()}
+                                                disabled={busy() || refreshing() || importing()}
                                                 onClick={() => open('groups', name)}
                                             />
                                         )}
@@ -154,7 +216,7 @@ export const Routing = () => {
                                         title={intl.getMessage('dns_routing_add_group')}
                                         titleLink
                                         hideArrow
-                                        disabled={busy() || refreshing() || groupNames().length >= 32}
+                                        disabled={busy() || refreshing() || importing() || groupNames().length >= 32}
                                         onClick={() => open('groups')}
                                     />
                                 </div>
@@ -163,7 +225,8 @@ export const Routing = () => {
                                         <h3 class={theme.title.h5}>{intl.getMessage('dns_routing_providers')}</h3>
                                         <Show when={hasRemote()}>
                                             <Button size="small" variant="secondary"
-                                                disabled={busy() || refreshing() || dirty()} onClick={refresh}>
+                                                disabled={busy() || refreshing() || importing() || dirty()}
+                                                onClick={refresh}>
                                                 {intl.getMessage(refreshing()
                                                     ? 'dns_routing_refreshing' : 'dns_routing_refresh')}
                                             </Button>
@@ -179,7 +242,7 @@ export const Routing = () => {
                                                     value={current().providers[name]?.url ??
                                                         current().providers[name]?.path}
                                                     description={current().providers[name]?.format}
-                                                    disabled={busy() || refreshing()}
+                                                    disabled={busy() || refreshing() || importing()}
                                                     onClick={() => open('providers', name)}
                                                 />
                                                 <Show when={current().providers[name]?.url && !dirty()}>
@@ -212,7 +275,7 @@ export const Routing = () => {
                                         title={intl.getMessage('dns_routing_add_provider')}
                                         titleLink
                                         hideArrow
-                                        disabled={busy() || refreshing()}
+                                        disabled={busy() || refreshing() || importing()}
                                         onClick={() => open('providers')}
                                     />
                                 </div>
@@ -225,7 +288,7 @@ export const Routing = () => {
                                                 id={`routing-policy-${index()}`}
                                                 title={name}
                                                 value={current().policies[name]?.join(' · ')}
-                                                disabled={busy() || refreshing()}
+                                                disabled={busy() || refreshing() || importing()}
                                                 onClick={() => open('policies', name)}
                                             />
                                         )}
@@ -236,7 +299,7 @@ export const Routing = () => {
                                         title={intl.getMessage('dns_routing_add_policy')}
                                         titleLink
                                         hideArrow
-                                        disabled={busy() || refreshing() || !groupNames().length}
+                                        disabled={busy() || refreshing() || importing() || !groupNames().length}
                                         onClick={() => open('policies')}
                                     />
                                     <Show when={!groupNames().length}>
@@ -246,7 +309,7 @@ export const Routing = () => {
                                         label={intl.getMessage('dns_routing_default')}
                                         value={current().default_policy}
                                         choices={policyOptions(current())}
-                                        disabled={busy() || refreshing()}
+                                        disabled={busy() || refreshing() || importing()}
                                         onChange={(default_policy) => update({ ...current(), default_policy })}
                                     />
                                 </div>
@@ -261,7 +324,7 @@ export const Routing = () => {
                                                 value={policyOptions(current()).find((item) =>
                                                     item.value === current().clients[name])?.label ??
                                                     current().clients[name]}
-                                                disabled={busy() || refreshing()}
+                                                disabled={busy() || refreshing() || importing()}
                                                 onClick={() => open('clients', name)}
                                             />
                                         )}
@@ -272,17 +335,17 @@ export const Routing = () => {
                                         title={intl.getMessage('dns_routing_add_client')}
                                         titleLink
                                         hideArrow
-                                        disabled={busy() || refreshing()}
+                                        disabled={busy() || refreshing() || importing()}
                                         onClick={() => open('clients')}
                                     />
                                 </div>
                                 <div class={cn(theme.form.actionRow, s.actions)}>
-                                    <Button disabled={busy() || refreshing() || !dirty()} onClick={save}>
+                                    <Button disabled={busy() || refreshing() || importing() || !dirty()} onClick={save}>
                                         {intl.getMessage('save')}
                                     </Button>
                                     <Button
                                         variant="secondary"
-                                        disabled={busy() || refreshing() || !dirty()}
+                                        disabled={busy() || refreshing() || importing() || !dirty()}
                                         onClick={() => {
                                             const previous = original();
                                             if (previous) update(previous);

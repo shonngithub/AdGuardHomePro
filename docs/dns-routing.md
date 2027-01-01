@@ -2,7 +2,13 @@
 
 This opt-in backend adds named groups, client policies and ordered domain rules
 without embedding Clash. The original AGH behavior stays unchanged when disabled.
-Open **Settings → DNS routing (Pro)** (separate from the original DNS settings). Add upstream groups, optional remote or local rule providers, policies with ordered rules, and client mappings using the native visual controls. Select Apply to draft in each editor; use Save at the bottom of the routing section to apply all changes atomically. Cancel discards unsaved changes. Existing IDs are fixed while editing; remove references before deleting an item. Alternatively, edit the existing AdGuardHome.yaml while stopped and restart. The original
+Open **Settings → DNS routing (Pro)** (separate from the original DNS settings). Add upstream groups, optional remote or local rule providers, policies with ordered rules, and client mappings using the native visual controls. Select Apply to draft in each editor; use Save at the bottom of the routing section to apply all changes atomically. Cancel discards unsaved changes. The Export configuration button downloads the current routing draft as a JSON file
+(including groups, proxy URLs, providers, policies and client mappings). Import
+configuration accepts that JSON file (maximum 2 MiB) and replaces only the routing
+draft; invalid files leave it unchanged. Save applies it through the existing
+authenticated API, or Cancel restores the current server configuration. The export
+does not include downloaded rule files, original AGH settings or login credentials.
+Keep rule subscription URLs and client addresses private. Existing IDs are fixed while editing; remove references before deleting an item. Alternatively, edit the existing AdGuardHome.yaml while stopped and restart. The original
 `upstream_dns` list remains the default for clients using the legacy policy.
 
 ```yaml

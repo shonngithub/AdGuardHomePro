@@ -37,3 +37,42 @@
         margin-top: 12px;
     }
 }
+
+/* Opt-in: the ordinary block, not the fieldset, owns the scrollport. */
+.scrollDialog :global(.dialog-content) {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    overflow: hidden;
+}
+
+.scrollDialog :global(.dialog-body) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.scrollArea {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.scrollArea > .body {
+    min-width: 0;
+    margin: 0;
+    overflow: visible;
+    padding-bottom: 12px;
+}
+
+.scrollDialog .footer {
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    background: var(--default-page-background);
+}
