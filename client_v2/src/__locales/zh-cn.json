@@ -315,7 +315,7 @@
   "dns_routing_policy": "分流策略：",
   "dns_routing_group": "上游分组：",
   "dns_routing_saved": "DNS 分流配置已保存。",
-  "dns_routing_menu": "DNS 分流",
+  "dns_routing_menu": "DNS 分流（Pro）",
   "dns_routing_source": "规则来源",
   "dns_routing_remote": "远程订阅",
   "dns_routing_local": "本地文件",

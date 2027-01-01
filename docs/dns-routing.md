@@ -2,7 +2,7 @@
 
 This opt-in backend adds named groups, client policies and ordered domain rules
 without embedding Clash. The original AGH behavior stays unchanged when disabled.
-Open **DNS routing** in the main menu (separate from the original DNS settings). Add upstream groups, optional remote or local rule providers, policies with ordered rules, and client mappings using the native visual controls. Select Apply to draft in each editor; use Save at the bottom of the routing section to apply all changes atomically. Cancel discards unsaved changes. Existing IDs are fixed while editing; remove references before deleting an item. Alternatively, edit the existing AdGuardHome.yaml while stopped and restart. The original
+Open **Settings → DNS routing (Pro)** (separate from the original DNS settings). Add upstream groups, optional remote or local rule providers, policies with ordered rules, and client mappings using the native visual controls. Select Apply to draft in each editor; use Save at the bottom of the routing section to apply all changes atomically. Cancel discards unsaved changes. Existing IDs are fixed while editing; remove references before deleting an item. Alternatively, edit the existing AdGuardHome.yaml while stopped and restart. The original
 `upstream_dns` list remains the default for clients using the legacy policy.
 
 ```yaml
@@ -61,6 +61,14 @@ policies:
 YAML payload or text domain providers accept exact names and +.suffix; classical
 providers accept supported DOMAIN rules without outbound targets. Unsupported
 wildcards, IP/traffic rules, MRS, and GeoSite attribute selectors fail explicitly.
+For a ready-to-use example, add the Loyalsoldier Clash domain provider
+`https://raw.githubusercontent.com/Loyalsoldier/clash-rules/release/proxy.txt`
+as a remote subscription named `proxy`, select Auto or YAML, domain behavior,
+and leave GeoSite category blank. Set the update interval to 24 hours.
+In the policy editor, add `RULE-SET,proxy,foreign` before `MATCH,domestic`.
+Set the default policy to legacy and assign the smart policy to selected client
+addresses first. The URL must be reachable from the AGH container.
+
 Remote subscriptions accept HTTP(S) file URLs (HTTPS recommended; HTTP is intended for trusted LAN servers). Select Remote subscription, enter the URL, choose Auto/YAML/Text/GeoSite, and set the interval (default 24 hours, range 1–720 hours). Auto recognizes YAML payloads or text, or GeoSite when a category is provided. GeoSite category is entered explicitly. Behavior is domain or classical. Save downloads and validates the file even when routing is disabled. Automatic updates run while DNS routing is enabled; use Refresh subscriptions on the saved configuration to force updates. The page shows the last successful update, rule count and refresh errors.
 
 ```yaml

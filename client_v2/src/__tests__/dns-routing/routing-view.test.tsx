@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { dnsRouting, setDnsRouting, dnsRoutingStatus, refreshDnsRouting } from 'panel/api/generated';
 import { Routing } from 'panel/components/DnsSettings/Routing';
+import styles from 'panel/components/DnsSettings/Routing.module.pcss';
 import { copyInDom } from 'panel/__tests__/helpers/copy';
 
 vi.mock('panel/api/generated', async (importOriginal) => ({
@@ -60,6 +61,15 @@ describe('DNS routing settings', () => {
         expect(await screen.findByText(`${copyInDom('dns_routing_rule_count')}: 2`)).toBeInTheDocument();
         expect(refreshDnsRouting).toHaveBeenCalledTimes(1);
         expect(setDnsRouting).not.toHaveBeenCalled();
+    });
+
+    it('applies the scroll-constrained dialog shell to the editor', async () => {
+        render(() => <Routing />);
+        await screen.findByText('domestic');
+        fireEvent.click(screen.getByText(copyInDom('dns_routing_add_provider')));
+        const submit = await screen.findByTestId('config-dialog-save');
+        expect(submit.closest('.rc-dialog-wrap')).toHaveClass(styles.routingDialog);
+        expect(submit.closest('.dialog-body')?.querySelector('fieldset')).not.toBeNull();
     });
 
     it('cancels local changes without posting', async () => {

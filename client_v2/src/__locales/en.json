@@ -313,7 +313,7 @@
   "dns_routing_policy": "Routing policy:",
   "dns_routing_group": "Upstream group:",
   "dns_routing_saved": "DNS routing configuration saved.",
-  "dns_routing_menu": "DNS routing",
+  "dns_routing_menu": "DNS routing (Pro)",
   "dns_routing_source": "Source",
   "dns_routing_remote": "Remote subscription",
   "dns_routing_local": "Local file",

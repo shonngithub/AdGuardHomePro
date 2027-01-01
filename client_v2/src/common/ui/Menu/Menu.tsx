@@ -73,6 +73,11 @@ export const Menu = (props: Props) => {
                         },
                         { label: 'DNS', path: Paths.Dns, routePath: RoutePath.Dns },
                         {
+                            label: intl.getMessage('dns_routing_menu'),
+                            path: Paths.DnsRouting,
+                            routePath: RoutePath.DnsRouting,
+                        },
+                        {
                             label: intl.getMessage('protocols'),
                             path: Paths.Encryption,
                             routePath: RoutePath.Encryption,
@@ -86,19 +91,6 @@ export const Menu = (props: Props) => {
                     ]}
                     isActive={isActive}
                 />
-                <div class={s.menuLinkWrapper}>
-                    <Link
-                        class={cn(s.menuLink, {
-                            [s.activeLink]: isActive(Paths.DnsRouting, true),
-                        })}
-                        to={RoutePath.DnsRouting}
-                    >
-                        <Icon class={s.linkIcon} icon="tune" />
-                        <span class={theme.common.textOverflow}>
-                            {intl.getMessage('dns_routing_menu')}
-                        </span>
-                    </Link>
-                </div>
                 <AccordionSection
                     title={intl.getMessage('filters')}
                     icon="tune"

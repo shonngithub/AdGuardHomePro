@@ -198,6 +198,7 @@ export const RoutingEditor = (props: Props) => {
 
     return (
         <ConfigDialog
+            class={s.routingDialog}
             open
             title={collectionTitle(kind)}
             onClose={props.onClose}
