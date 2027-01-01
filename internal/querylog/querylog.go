@@ -106,6 +106,10 @@ type AddParams struct {
 	// Upstream is the URL of the upstream DNS server.
 	Upstream string
 
+	// RoutingPolicy and RoutingGroup are empty for legacy queries.
+	RoutingPolicy string
+	RoutingGroup string
+
 	ClientProto ClientProto
 
 	ClientIP net.IP

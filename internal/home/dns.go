@@ -139,6 +139,7 @@ func initDNS(
 		DHCPServer:  globalContext.dhcpServer,
 		EtcHosts:    hc,
 		LocalDomain: config.DHCP.LocalDomainName,
+		RoutingCacheDir: filepath.Join(workDir, dataDir, "dns-routing"),
 		TLSManager:  tlsManager,
 	}
 
@@ -416,6 +417,7 @@ func dnsConfigToInternal(
 	}
 
 	return dnsforward.Config{
+		Routing:                  c.Routing,
 		ClientsContainer:         clientsContainer,
 		Ratelimit:                c.Ratelimit,
 		RatelimitSubnetLenIPv4:   c.RatelimitSubnetLenIPv4,

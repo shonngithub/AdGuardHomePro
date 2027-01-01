@@ -73,6 +73,11 @@ export const Menu = (props: Props) => {
                         },
                         { label: 'DNS', path: Paths.Dns, routePath: RoutePath.Dns },
                         {
+                            label: intl.getMessage('dns_routing_menu'),
+                            path: Paths.DnsRouting,
+                            routePath: RoutePath.DnsRouting,
+                        },
+                        {
                             label: intl.getMessage('protocols'),
                             path: Paths.Encryption,
                             routePath: RoutePath.Encryption,

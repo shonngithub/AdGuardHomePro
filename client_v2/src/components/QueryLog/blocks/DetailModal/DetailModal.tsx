@@ -309,6 +309,20 @@ export const DetailModal = (props: Props) => {
                                 span: renderValue,
                             })}
                         </div>
+                        <Show when={props.entry.routing_group}>
+                            <div class={rowClassName()} data-field="routing_policy">
+                                <span class={labelClassName()}>
+                                    {intl.getMessage('dns_routing_policy')}
+                                </span>
+                                {renderValue(props.entry.routing_policy)}
+                            </div>
+                            <div class={rowClassName()} data-field="routing_group">
+                                <span class={labelClassName()}>
+                                    {intl.getMessage('dns_routing_group')}
+                                </span>
+                                {renderValue(props.entry.routing_group)}
+                            </div>
+                        </Show>
                         <Show when={hasValue(props.entry.upstream)}>
                             <div
                                 class={rowClassName()}

@@ -33,6 +33,7 @@ import { StatusError } from './blocks/StatusError/StatusError';
 
 import s from './styles.module.pcss';
 import { DnsSettings } from '../DnsSettings';
+import { Routing } from '../DnsSettings/Routing';
 import { PrivateReverse } from '../DnsSettings/PrivateReverse';
 import { UserRules } from '../UserRules';
 import { BlockedServices } from '../BlockedServices';
@@ -224,6 +225,7 @@ const App = () => {
             <Route path={Paths.SettingsPage} component={Settings} />
             <Route path={Paths.Encryption} component={Encryption} />
             <Route path={Paths.Dns} component={DnsSettings} />
+            <Route path={Paths.DnsRouting} component={Routing} />
             <Route path={Paths.DnsPrivateReverse} component={PrivateReverse} />
             <Route path={Paths.DnsBlocklists} component={Blocklists} />
             <Route path={Paths.DnsAllowlists} component={Allowlists} />

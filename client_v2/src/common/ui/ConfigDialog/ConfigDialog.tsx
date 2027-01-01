@@ -21,6 +21,7 @@ type Props = {
     hideSubmit?: boolean;
     buttonText?: string;
     buttonVariant?: ButtonVariant;
+    scrollBody?: boolean;
 };
 
 export const ConfigDialog = (props: Props) => {
@@ -31,13 +32,21 @@ export const ConfigDialog = (props: Props) => {
             visible={props.open}
             onClose={props.onClose}
             title={props.title}
-            wrapClass={cn('rc-dialog-update', s.configDialog, props.class)}
+            wrapClass={cn('rc-dialog-update', s.configDialog, props.scrollBody && s.scrollDialog, props.class)}
         >
             {props.description && <div class={s.description}>{props.description}</div>}
 
-            <fieldset disabled={!!props.processing} class={s.body}>
-                {props.children}
-            </fieldset>
+            <Show when={props.scrollBody} fallback={
+                <fieldset disabled={!!props.processing} class={s.body}>
+                    {props.children}
+                </fieldset>
+            }>
+                <div class={s.scrollArea} data-testid="config-dialog-scroll">
+                    <fieldset disabled={!!props.processing} class={s.body}>
+                        {props.children}
+                    </fieldset>
+                </div>
+            </Show>
             <div class={s.footer}>
                 {props.footer}
                 <Show when={!props.hideSubmit}>

@@ -1,4 +1,4 @@
-import { render } from '@solidjs/testing-library';
+import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { MemoryRouter, Route, createMemoryHistory } from '@solidjs/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -17,6 +17,7 @@ vi.mock('panel/common/intl', async () =>
 );
 
 import { Menu } from 'panel/common/ui/Menu';
+import { copyInDom } from 'panel/__tests__/helpers/copy';
 
 const renderMenu = () => {
     const history = createMemoryHistory();
@@ -37,6 +38,15 @@ describe('Menu', () => {
         mocks.dashboardState.processingProfile = false;
         mocks.dashboardState.profileFailed = false;
         mocks.dashboardState.name = 'admin';
+    });
+
+    it('places DNS routing in the Settings accordion', () => {
+        renderMenu();
+        expect(screen.queryByRole('link', { name: copyInDom('dns_routing_menu') })).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByText(copyInDom('settings')));
+        expect(screen.getByRole('link', { name: copyInDom('dns_routing_menu') }))
+            .toHaveAttribute('href', '/dns-routing');
     });
 
     it('logs out in the current tab', () => {
