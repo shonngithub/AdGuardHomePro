@@ -67,7 +67,7 @@ jobs:
           docker run --rm "$IMAGE:$VERSION" --version
       - name: Install Chromium for routing WebUI regression
         working-directory: client_v2
-        run: npx playwright install --with-deps chromium
+        run: node ./node_modules/playwright/cli.js install --with-deps chromium
       - name: Fresh Docker installation regression
         env:
           ROUTING_BROWSER_TEST: '1'
