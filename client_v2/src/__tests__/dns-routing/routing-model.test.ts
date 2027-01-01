@@ -11,6 +11,8 @@ import {
     replaceEntry,
     validName,
     validRules,
+    validProxyAddress,
+    validProxyUpstreams,
 } from 'panel/components/DnsSettings/routingModel';
 
 const fixture = () =>
@@ -65,6 +67,17 @@ describe('DNS routing configuration editor', () => {
         expect(referenced(config, 'groups', 'foreign')).toBe(true);
         expect(referenced(config, 'policies', 'smart')).toBe(true);
         expect(referenced(config, 'providers', 'china')).toBe(false);
+    });
+
+    it('accepts only explicit proxy IPs and HTTPS upstreams', () => {
+        expect(validProxyAddress('192.168.0.2:7890')).toBe(true);
+        expect(validProxyAddress('[::1]:7890')).toBe(true);
+        expect(validProxyAddress('clash.lan:7890')).toBe(false);
+        expect(validProxyAddress('192.168.0.2:0')).toBe(false);
+        expect(validProxyUpstreams('https://dns.google/dns-query', true)).toBe(true);
+        expect(validProxyUpstreams('https://dns.google/dns-query\nh3://dns.google', true)).toBe(false);
+        expect(validProxyUpstreams('8.8.8.8', false)).toBe(false);
+        expect(validProxyUpstreams('', false)).toBe(true);
     });
 
     it('preserves untouched configuration and does not mutate the saved snapshot', () => {

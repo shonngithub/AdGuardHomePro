@@ -1,4 +1,9 @@
-export type Group = { upstreams: string[]; fallbacks?: string[] };
+export type Group = {
+    source?: 'inherit' | 'custom';
+    proxy?: string;
+    upstreams?: string[];
+    fallbacks?: string[];
+};
 export type Provider = {
     path?: string;
     url?: string;
@@ -59,6 +64,33 @@ export const splitLines = (value: string): string[] =>
         .split(/\r?\n/)
         .map((line) => line.trim())
         .filter(Boolean);
+
+export const validProxyAddress = (address: string): boolean => {
+    const value = address.trim();
+    if (!/^(?:\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-fA-F:.]+\]):\d+$/.test(value)) return false;
+    const port = Number(value.slice(value.lastIndexOf(':') + 1));
+    if (port < 1 || port > 65535) return false;
+    try {
+        const parsed = new URL(`http://${value}`);
+        return parsed.hostname !== '0.0.0.0' && parsed.hostname !== '[::]';
+    } catch {
+        return false;
+    }
+};
+
+export const validProxyUpstreams = (value: string, required: boolean): boolean => {
+    const raw = splitLines(value);
+    const lines = raw.filter((line) => !line.startsWith('#'));
+    return (!(required || raw.length > 0) || lines.length > 0) && lines.every((line) => {
+        try {
+            const parsed = new URL(line);
+            return parsed.protocol === 'https:' && !!parsed.hostname &&
+                !parsed.username && !parsed.password && !parsed.hash;
+        } catch {
+            return false;
+        }
+    });
+};
 
 export const moveRule = (rules: Rule[], index: number, offset: number): Rule[] => {
     const target = index + offset;

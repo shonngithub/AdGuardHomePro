@@ -12,13 +12,15 @@ dns:
     default_policy: legacy
     groups:
       domestic:
-        upstreams:
-          - https://223.5.5.5/dns-query
+        source: inherit
       foreign:
+        source: custom
+        proxy: socks5://192.168.0.2:7890
         upstreams:
-          - 192.168.0.2:1053
+          - https://dns.google/dns-query
         # Optional fallbacks are local to this group, never global AGH fallbacks.
-        fallbacks: []
+        fallbacks:
+          - https://cloudflare-dns.com/dns-query
     policies:
       smart:
         - DOMAIN-SUFFIX,cn,domestic
@@ -31,7 +33,7 @@ dns:
 ```
 
 Existing custom client upstreams, configured domain-specific upstreams, single
-label/local/ARPA names, PTR and DS queries retain the original AGH path. The
+label/local/ARPA names and PTR queries retain the original AGH path. The
 client ID takes priority over the longest matching client IP prefix. Unknown
 clients use default_policy, which defaults to legacy. All policies end in MATCH.
 Supported rules: DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN-REGEX (Go RE2),
@@ -98,11 +100,11 @@ cache and fallback; group cache allocation divides the existing global cache
 size among groups (additional budget separate from legacy cache, ECS can add
 subnet cache). Optimistic refresh and pending-request coalescing are disabled
 for groups in this experimental implementation. No dnsproxy fork or new Go
-module dependency. Query log details show the actual upstream, selected policy and group (including cached responses). Invalid configurations are rejected before replacing running group resolvers. Native visual configuration forms are provided; no SOCKS/CONNECT in this iteration.
+module dependency. Query log details show the actual upstream, selected policy and group (including cached responses). Invalid configurations are rejected before replacing running group resolvers. Native visual configuration forms are provided. Inherited groups reuse the original AGH resolver and cache; custom groups continue to own independent resolvers and caches.
 
-Clash must expose a reachable DNS listener for the AGH container, return real
-IP addresses (not Fake-IP), and not forward back to AGH. Addresses above are
-examples. DNS routing does not control device gateways or actual application
+For the above example, configure the domestic upstreams in the original AGH DNS settings and choose **Inherit original AGH DNS settings** for the domestic group. The foreign group uses **Custom DNS servers**, SOCKS5 (or HTTP CONNECT), and the LAN proxy's numeric IP and port. Clash does not need to expose a DNS listener. AGH sends RFC 8484 HTTPS DNS-message queries itself, with TLS verification, while the proxy resolves the DoH hostname and establishes the remote connection. Both primary and fallback endpoints use the same proxy; no direct fallback, local bootstrap or HTTP redirects are allowed. Proxied groups support HTTP/1.1 and HTTP/2, not H3/DoQ/DoT/plain DNS or proxy credentials. If global fastest-address mode is selected, proxied groups use parallel upstreams instead of directly probing returned IPs. The configured proxy controls its own downstream routing; choose an appropriate Clash outbound.
+
+Older direct custom groups continue to work without source/proxy fields. A LAN Clash DNS listener remains optional when using a direct DNS group (it must return real IPs and not forward back to AGH). Addresses above are examples. DNS routing does not control device gateways or actual application
 traffic. Direct numeric self-listener references are rejected; administrators
 must avoid indirect DNS loops and configure local names in AGH. Keep a backup
 before enabling, use a separate preview container and verify with distinct

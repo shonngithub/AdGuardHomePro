@@ -87,7 +87,7 @@ gateway="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{e
 python3 -m http.server 18973 --bind "$gateway" --directory "$tmp/rules" > "$tmp/rules.log" 2>&1 &
 rule_pid=$!
 wait_http "http://$gateway:18973/domains.txt"
-remote_payload="$(jq -n --arg url "http://$gateway:18973/domains.txt" '{enabled:true,default_policy:"legacy",groups:{ci:{upstreams:["192.0.2.1"]}},policies:{},clients:{},providers:{test:{url:$url,format:"auto",behavior:"domain",update_interval_hours:24}}}')"
+remote_payload="$(jq -n --arg url "http://$gateway:18973/domains.txt" --arg egress "http://$gateway:18973" '{enabled:true,default_policy:"legacy",groups:{ci:{upstreams:["192.0.2.1"]},domestic:{source:"inherit"},foreign:{source:"custom",proxy:$egress,upstreams:["https://dns.google/dns-query"],fallbacks:["https://cloudflare-dns.com/dns-query"]}},policies:{smart:["RULE-SET,test,foreign","MATCH,domestic"]},clients:{},providers:{test:{url:$url,format:"auto",behavior:"domain",update_interval_hours:24}}}')"
 curl --fail-with-body --silent --show-error --max-time 60 \
     -b "$tmp/cookies" -H 'Content-Type: application/json' \
     --data "$remote_payload" "$base/control/dns_routing_config" | jq -e '.enabled == true'
@@ -104,7 +104,7 @@ docker restart "$name"
 base="http://$(docker port "$name" 80/tcp)"
 login
 get control/status | jq -e '.running == true'
-get control/dns_routing | jq -e '.enabled == true and .groups.ci.upstreams == ["192.0.2.1"] and .providers.test.format == "auto"'
+get control/dns_routing | jq -e '.enabled == true and .groups.ci.upstreams == ["192.0.2.1"] and .providers.test.format == "auto" and .groups.domestic.source == "inherit" and (.groups.foreign.proxy | startswith("http://")) and .groups.foreign.fallbacks == ["https://cloudflare-dns.com/dns-query"]'
 get control/dns_routing_status | jq -e '.test.count == 1'
 docker exec "$name" test -s /opt/adguardhome/conf/AdGuardHome.yaml
 

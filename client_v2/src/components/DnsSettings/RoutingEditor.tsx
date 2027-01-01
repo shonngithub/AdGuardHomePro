@@ -21,6 +21,8 @@ import {
     splitLines,
     validName,
     validRules,
+    validProxyAddress,
+    validProxyUpstreams,
     type Collection,
     type RoutingConfig,
     type Rule,
@@ -100,6 +102,11 @@ export const RoutingEditor = (props: Props) => {
     const firstGroup = Object.keys(config.groups)[0] ?? '';
 
     const [name, setName] = createSignal(existing ?? '');
+    const [groupSource, setGroupSource] = createSignal(group?.source ?? 'custom');
+    const [egress, setEgress] = createSignal<string>(group?.proxy
+        ? group.proxy.startsWith('socks5') ? 'socks5' : 'http'
+        : 'direct');
+    const [proxyAddress, setProxyAddress] = createSignal(group?.proxy?.split('://')[1] ?? '');
     const [upstreams, setUpstreams] = createSignal(group?.upstreams?.join('\n') ?? '');
     const [fallbacks, setFallbacks] = createSignal(group?.fallbacks?.join('\n') ?? '');
     const [format, setFormat] = createSignal(provider?.format ?? 'auto');
@@ -136,7 +143,14 @@ export const RoutingEditor = (props: Props) => {
         if (!validName(config, kind, existing ?? name().trim(), existing)) return false;
         switch (kind) {
             case 'groups':
-                return splitLines(upstreams()).length > 0;
+                return groupSource() === 'inherit' || (
+                    splitLines(upstreams()).length > 0 &&
+                    (egress() === 'direct' || (
+                        validProxyAddress(proxyAddress()) &&
+                        validProxyUpstreams(upstreams(), true) &&
+                        validProxyUpstreams(fallbacks(), false)
+                    ))
+                );
             case 'policies':
                 return validRules(config, rules());
             case 'clients':
@@ -160,9 +174,13 @@ export const RoutingEditor = (props: Props) => {
         switch (kind) {
             case 'groups':
                 props.onChange(
-                    replaceEntry(config, kind, id, {
+                    replaceEntry(config, kind, id, groupSource() === 'inherit' ? {
+                        source: 'inherit',
+                    } : {
+                        source: 'custom',
                         upstreams: splitLines(upstreams()),
                         fallbacks: splitLines(fallbacks()),
+                        ...(egress() === 'direct' ? {} : { proxy: `${egress()}://${proxyAddress().trim()}` }),
                     }, existing),
                 );
                 break;
@@ -228,23 +246,61 @@ export const RoutingEditor = (props: Props) => {
                 </Show>
                 <Switch>
                     <Match when={kind === 'groups'}>
-                        <Textarea
-                            id="routing-upstreams"
-                            label={intl.getMessage('dns_routing_upstreams')}
-                            placeholder={'https://dns.google/dns-query\n192.168.1.2:1053'}
-                            value={upstreams()}
-                            onInput={(e) => setUpstreams(e.currentTarget.value)}
-                            rows={4}
-                            onCard
+                        <RoutingSelect
+                            label={intl.getMessage('dns_routing_group_source')}
+                            value={groupSource()}
+                            choices={[
+                                { value: 'custom', label: intl.getMessage('dns_routing_group_custom') },
+                                { value: 'inherit', label: intl.getMessage('dns_routing_group_inherit') },
+                            ]}
+                            onChange={(value) => setGroupSource(value === 'inherit' ? 'inherit' : 'custom')}
                         />
-                        <Textarea
-                            id="routing-fallbacks"
-                            label={intl.getMessage('dns_routing_fallbacks')}
-                            value={fallbacks()}
-                            onInput={(e) => setFallbacks(e.currentTarget.value)}
-                            rows={3}
-                            onCard
-                        />
+                        <Show when={groupSource() === 'inherit'} fallback={
+                            <>
+                                <RoutingSelect
+                                    label={intl.getMessage('dns_routing_egress')}
+                                    value={egress()}
+                                    choices={[
+                                        { value: 'direct', label: intl.getMessage('dns_routing_egress_direct') },
+                                        { value: 'socks5', label: 'SOCKS5' },
+                                        { value: 'http', label: 'HTTP CONNECT' },
+                                    ]}
+                                    onChange={setEgress}
+                                />
+                                <Show when={egress() !== 'direct'}>
+                                    <Input
+                                        id="routing-proxy-address"
+                                        label={intl.getMessage('dns_routing_proxy_address')}
+                                        placeholder="192.168.0.2:7890"
+                                        value={proxyAddress()}
+                                        onInput={(e) => setProxyAddress(e.currentTarget.value)}
+                                        onCard
+                                    />
+                                    <p class={theme.text.t3}>{intl.getMessage('dns_routing_proxy_hint')}</p>
+                                </Show>
+                                <Textarea
+                                    id="routing-upstreams"
+                                    label={intl.getMessage('dns_routing_upstreams')}
+                                    placeholder={egress() === 'direct'
+                                        ? 'https://dns.google/dns-query\n192.168.1.2:1053'
+                                        : 'https://dns.google/dns-query'}
+                                    value={upstreams()}
+                                    onInput={(e) => setUpstreams(e.currentTarget.value)}
+                                    rows={4}
+                                    onCard
+                                />
+                                <Textarea
+                                    id="routing-fallbacks"
+                                    label={intl.getMessage('dns_routing_fallbacks')}
+                                    value={fallbacks()}
+                                    onInput={(e) => setFallbacks(e.currentTarget.value)}
+                                    rows={3}
+                                    onCard
+                                />
+                            </>
+                        }>
+                            <p class={theme.text.t3}>{intl.getMessage('dns_routing_inherit_hint')}</p>
+                        </Show>
                     </Match>
                     <Match when={kind === 'providers'}>
                         <RoutingSelect

@@ -138,7 +138,11 @@ export const Routing = () => {
                                                 variant="link"
                                                 id={`routing-group-${index()}`}
                                                 title={name}
-                                                value={current().groups[name]?.upstreams?.join(', ')}
+                                                value={current().groups[name]?.source === 'inherit'
+                                                    ? intl.getMessage('dns_routing_group_inherit')
+                                                    : current().groups[name]?.upstreams?.join(', ')}
+                                                description={current().groups[name]?.proxy ||
+                                                    intl.getMessage('dns_routing_egress_direct')}
                                                 disabled={busy() || refreshing()}
                                                 onClick={() => open('groups', name)}
                                             />

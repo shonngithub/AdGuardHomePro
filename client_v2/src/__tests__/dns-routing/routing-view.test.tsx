@@ -72,6 +72,36 @@ describe('DNS routing settings', () => {
         expect(submit.closest('.dialog-body')?.querySelector('fieldset')).not.toBeNull();
     });
 
+    it('shows inherited upstreams and edits a proxy address without losing the routing config', async () => {
+        const cfg = {
+            ...initial,
+            groups: {
+                domestic: { source: 'inherit' },
+                foreign: { source: 'custom', proxy: 'socks5://192.168.0.2:7890',
+                    upstreams: ['https://dns.google/dns-query'] },
+            },
+        };
+        vi.mocked(dnsRouting).mockResolvedValue(cfg);
+        render(() => <Routing />);
+        expect(await screen.findByText(copyInDom('dns_routing_group_inherit'))).toBeInTheDocument();
+        fireEvent.click(screen.getByText('foreign'));
+        await screen.findByTestId('config-dialog-save');
+        const input = document.getElementById('routing-proxy-address') as HTMLInputElement;
+        expect(input.value).toBe('192.168.0.2:7890');
+        fireEvent.input(input, { target: { value: '192.168.0.3:7890' } });
+        fireEvent.click(screen.getByTestId('config-dialog-save'));
+        fireEvent.click(screen.getByRole('button', { name: copyInDom('save') }));
+        await waitFor(() => expect(setDnsRouting).toHaveBeenCalledWith({
+            ...cfg,
+            groups: {
+                domestic: { source: 'inherit' },
+                foreign: {
+                    ...cfg.groups.foreign, proxy: 'socks5://192.168.0.3:7890', fallbacks: [],
+                },
+            },
+        }));
+    });
+
     it('cancels local changes without posting', async () => {
         render(() => <Routing />);
         await screen.findByText('domestic');

@@ -26,6 +26,7 @@ type routingResolver struct {
 type routingRuntime struct {
 	plan *dnsrouting.Plan
 	groups map[string]*routingResolver
+	inherited map[string]bool
 	protected map[string]bool
 }
 
@@ -80,6 +81,7 @@ func (s *Server) buildRoutingPlan(ctx context.Context, c *dnsrouting.Config, bas
 	rt = &routingRuntime{
 		plan: plan,
 		groups: make(map[string]*routingResolver),
+		inherited: make(map[string]bool),
 		protected: make(map[string]bool),
 	}
 	// Existing domain-specific upstreams must continue to win over new rules.
@@ -99,8 +101,21 @@ func (s *Server) buildRoutingPlan(ctx context.Context, c *dnsrouting.Config, bas
 		return nil, err
 	}
 	// Divide a single cache budget among groups rather than multiplying it.
-	size := base.CacheSizeBytes / datasize.ByteSize(len(c.Groups))
+	customCount := 0
+	for _, group := range c.Groups {
+		if group.Source != "inherit" {
+			customCount++
+		}
+	}
+	var size datasize.ByteSize
+	if customCount > 0 {
+		size = base.CacheSizeBytes / datasize.ByteSize(customCount)
+	}
 	for id, group := range c.Groups {
+		if group.Source == "inherit" {
+			rt.inherited[id] = true
+			continue
+		}
 		res, e := s.newRoutingResolver(group, base, size, self)
 		if e != nil {
 			rt.close(ctx, s.logger)
@@ -127,12 +142,18 @@ func (s *Server) newRoutingResolver(
 		CipherSuites: s.conf.TLSCiphers,
 	}
 	r = &routingResolver{}
-	r.upstreams, err = parseRoutingUpstreams(group.Upstreams, opts, self)
+	parse := func(lines []string) (*proxy.UpstreamConfig, error) {
+		if group.Proxy != "" {
+			return parseProxyDoHUpstreams(lines, group.Proxy, opts, self)
+		}
+		return parseRoutingUpstreams(lines, opts, self)
+	}
+	r.upstreams, err = parse(group.Upstreams)
 	if err != nil {
 		return nil, err
 	}
 	if len(group.Fallbacks) != 0 {
-		r.fallbacks, err = parseRoutingUpstreams(group.Fallbacks, opts, self)
+		r.fallbacks, err = parse(group.Fallbacks)
 		if err != nil {
 			_ = r.upstreams.Close()
 			return nil, err
@@ -140,11 +161,17 @@ func (s *Server) newRoutingResolver(
 	}
 	// No incoming listeners, no global fallbacks or shared caches.  Resolve
 	// is invoked by AGH after its usual request filtering.
+	mode := base.UpstreamMode
+	if group.Proxy != "" && mode == proxy.UpstreamModeFastestAddr {
+		// Fastest-address mode probes returned IPs directly.  A proxied DNS
+		// group must not create those independent network connections.
+		mode = proxy.UpstreamModeParallel
+	}
 	r.proxy, err = proxy.New(&proxy.Config{
 		Logger: base.Logger,
 		UpstreamConfig: r.upstreams,
 		Fallbacks: r.fallbacks,
-		UpstreamMode: base.UpstreamMode,
+		UpstreamMode: mode,
 		FastestPingTimeout: base.FastestPingTimeout,
 		CacheEnabled: base.CacheEnabled && size >= 4096,
 		CacheSizeBytes: size,
@@ -259,12 +286,15 @@ func (s *Server) resolveRouted(
 		return false, "", "", nil
 	}
 	q := d.Req.Question[0]
-	if q.Qtype == dns.TypePTR || q.Qtype == dns.TypeDS || rt.protectedName(q.Name) {
+	if q.Qtype == dns.TypePTR || rt.protectedName(q.Name) {
 		return false, "", "", nil
 	}
 	policy, group = rt.plan.Select(clientID, d.Addr.Addr(), q.Name)
 	if group == "" {
 		return false, "", "", nil
+	}
+	if rt.inherited[group] {
+		return false, policy, group, nil
 	}
 	r := rt.groups[group]
 	if r == nil {

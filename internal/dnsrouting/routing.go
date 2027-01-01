@@ -20,7 +20,11 @@ type Config struct {
 
 // Group is an independently resolved set of upstreams and optional fallbacks.
 type Group struct {
-	Upstreams []string `yaml:"upstreams" json:"upstreams"`
+	// Source is empty/custom for independent upstreams, or inherit for the original AGH resolver.
+	Source string `yaml:"source,omitempty" json:"source,omitempty"`
+	// Proxy is an explicit SOCKS5 or HTTP CONNECT URL.  Empty means direct.
+	Proxy string `yaml:"proxy,omitempty" json:"proxy,omitempty"`
+	Upstreams []string `yaml:"upstreams,omitempty" json:"upstreams,omitempty"`
 	Fallbacks []string `yaml:"fallbacks,omitempty" json:"fallbacks,omitempty"`
 }
 
@@ -105,8 +109,25 @@ func compile(c *Config, load func(Provider) (matcher, error)) (p *Plan, err erro
 		return nil, fmt.Errorf("dns routing requires 1 to 32 groups")
 	}
 	for id, group := range c.Groups {
-		if id == "" || id == "legacy" || len(group.Upstreams) == 0 {
-			return nil, fmt.Errorf("invalid or empty group %q", id)
+		if id == "" || id == "legacy" {
+			return nil, fmt.Errorf("invalid group %q", id)
+		}
+		switch group.Source {
+		case "inherit":
+			if len(group.Upstreams) != 0 || len(group.Fallbacks) != 0 || group.Proxy != "" {
+				return nil, fmt.Errorf("inherited group %q cannot override upstreams, fallbacks or proxy", id)
+			}
+		case "", "custom":
+			if len(group.Upstreams) == 0 {
+				return nil, fmt.Errorf("empty group %q", id)
+			}
+		default:
+			return nil, fmt.Errorf("unknown source for group %q", id)
+		}
+		if group.Proxy != "" {
+			if e := ValidateProxyGroup(group); e != nil {
+				return nil, fmt.Errorf("group %q: %w", id, e)
+			}
 		}
 	}
 	p = &Plan{
